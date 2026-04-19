@@ -1,136 +1,61 @@
-#  Segmentation 3D de Scènes Urbaines avec PointNet et PointNet++
+﻿# Segmentation Semantique 3D -- Scenes Urbaines
 
-Ce projet traite de la segmentation sémantique de scènes urbaines 3D à partir de fichiers `.ply` annotés, en utilisant deux réseaux de neurones : **PointNet** et **PointNet++**. Il inclut la préparation des données, l’entraînement, l’inférence, la visualisation et l’analyse.
+Segmentation semantique de **scenes urbaines 3D** (Dijon, Paris, Lille) a partir de nuages de points .ply annotes, avec **PointNet** et **PointNet++**.
+
+## Stack
+
+`Python` * `PyTorch` * `PointNet` * `PointNet++` * `CloudCompare` * Nuages de points 3D
 
 ## Organisation du projet
 
-```
+`
 .
-├── data/
-│   ├── training/                           # Données .ply d'origine (Paris, Lille1, Lille2)
-│   ├── blocks_dataset/                    # Blocs extraits pour entraînement
-│   ├── test/                              # Données de test/inférence
-├── objects_all/                           # Objets extraits par classe
-├── objects_10classes/                     # Objets regroupés en 10 classes
-├── reconstructed_scenes/                 # Scènes reconstruites par ville
-├── final_dataset/                         # Données splitées en train/val/test
-├── visualizations_real/                  # Résultats de visualisation
-├── best_model_pointnet.pth               # Modèle PointNet entraîné
-├── best_model_pointnet2.pth              # Modèle PointNet++ entraîné
-└── *.py                                   # Scripts du pipeline
-```
++-data/
+|   +-training/          # Donnees .ply d'origine (Paris, Lille1, Lille2)
+|   +-blocks_dataset/    # Blocs extraits pour entrainement
+|   +-test/              # Donnees de test/inference
++-final_dataset/         # Donnees splitees en train/val/test
++-scripts/               # Tous les .py du pipeline
++-best_model_pointnet.pth
++-best_model_pointnet2.pth
+`
 
-##  Étapes du pipeline
+## Pipeline
 
-### 1.  Préparation des données
+| Etape | Script | Description |
+|-------|--------|-------------|
+| 1 | `extract.py` | Extraction des objets par classe depuis .ply |
+| 2 | `parse.py` | Regroupement en 10 classes semantiques |
+| 3 | `rebuild_scene.py` | Reconstruction des scenes globales |
+| 4 | `slice_blocks.py` | Decoupage en blocs + dataset |
+| 5 | `prepare_final_dataset.py` | Split train/val/test |
+| 6 | `entrainement.py` | Entrainement PointNet |
+| 7 | `entrainement2.py` | Entrainement PointNet++ |
+| 8 | `ply_inference.py` | Inference sur fichier .ply |
+| 9 | `visualize_pointnet2.py` | Visualisation + export |
 
-#### a. Extraction des objets par classe
-- **Script :** `extract.py`
-- **Entrée :** `.ply` + `.txt` d’annotations
-- **Sortie :** `objects_all/*.npy` (objets individuels par label)
+## Usage rapide
 
-```bash
+`ash
+pip install -r requirements.txt   # (creer requirements.txt si absent)
+
+# Pipeline complet
 python extract.py
-```
-
-#### b. Regroupement en 10 classes sémantiques
-- **Script :** `parse.py`
-- **Entrée :** `objects_all/`
-- **Sortie :** `objects_10classes/` avec classes unifiées
-
-```bash
 python parse.py
-```
-
-#### c. Reconstruction des scènes globales
-- **Script :** `rebuild_scene.py`
-- **Entrée :** `objects_all/`
-- **Sortie :** `reconstructed_scenes/*.npz`
-
-```bash
 python rebuild_scene.py
-```
+python slice_blocks.py
+python prepare_final_dataset.py
+python entrainement2.py       # PointNet++
 
-#### d. Découpage en blocs et génération du dataset
-- **Script :** `slice_blocks.py`
-- **Entrée :** `reconstructed_scenes/`
-- **Sortie :** `blocks_dataset/*.npz`
-
-#### e. Split train / val / test
-- **Script :** `prepare_final_dataset.py`
-- **Entrée :** `blocks_dataset/`
-- **Sortie :** `final_dataset/train|val|test/`
-
-### 2.  Entraînement des modèles
-
-#### a. Entraînement avec PointNet
-- **Script :** `entrainement.py`
-- **Modèle :** `best_model_pointnet.pth`
-
-```bash
-python entrainement.py
-```
-
-#### b. Entraînement avec PointNet++
-- **Script :** `entrainement2.py`
-- **Modèle :** `best_model_pointnet2.pth`
-
-```bash
-python entrainement2.py
-```
-
-### 3.  Inférence sur des fichiers .ply
-
-- **Script :** `ply_inference.py`
-- **Entrée :** fichier `.ply`
-- **Sortie :** `.npy` des prédictions + `.ply` coloré
-
-```bash
+# Inference
 python ply_inference.py lhd.ply --model best_model_pointnet2.pth --knn
-```
+`
 
-### 4. Visualisation et export des résultats
+## Classes semantiques (10 classes)
 
-- **Script :** `visualize_pointnet2.py`
-- **Entrée :** `lhd_infer.npz`
-- **Sortie :** `.png`, `.ply`
+Sol, Batiment, Voiture, Vegetation, Trottoir, Infrastructure, Eau, Mobilier urbain, Pieton, Autre
 
-```bash
-python visualize_pointnet2.py
-```
+## Donnees
 
-### 5.  Normalisation des fichiers PLY
-
-- **Script :** `normalize_ply_files.py`
-- **Entrée :** fichiers `.ply`
-- **Sortie :** versions centrées et normalisées
-
-```bash
-python normalize_ply_files.py
-```
-
-##  Modèles utilisés
-
-###  PointNet
-- Pas de hiérarchie spatiale
-- Plus rapide, moins précis
-
-###  PointNet++
-- Structure hiérarchique
-- Plus précis pour scènes complexes
-
-##  Fichiers principaux
-
-| Étape                        | Script utilisé                 |
-|-----------------------------|--------------------------------|
-| Extraction objets           | `extract.py`                   |
-| Regroupement classes        | `parse.py`                     |
-| Reconstruction scènes       | `rebuild_scene.py`             |
-| Génération blocs            | `slice_blocks.py`              |
-| Split final train/val/test  | `prepare_final_dataset.py`     |
-| Entraînement PointNet       | `entrainement.py`              |
-| Entraînement PointNet++     | `entrainement2.py`             |
-| Inference PLY               | `ply_inference.py`             |
-| Visualisation résultats     | `visualize_pointnet2.py`       |
-| Normalisation PLY           | `normalize_ply_files.py`       |
-
+Datasets publics de nuages de points urbains : Paris-Lille-3D, Dijon.
+Fichiers CloudCompare (.ply) avec annotations de classes.
