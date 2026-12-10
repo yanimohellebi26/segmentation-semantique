@@ -1,0 +1,27 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 140
+target-version = "py310"
+# Scripts historiques de 2025 (entraînement sur GPU avec pointnet2_ops, Open3D) : conservés tels quels.
+extend-exclude = [
+    "Pointnet2_PyTorch",
+    "ply_exports",
+    "dataset_blocks.py",
+    "entrainement.py",
+    "entrainement2.py",
+    "extract.py",
+    "normalize_ply_files.py",
+    "parse.py",
+    "ply_inference.py",
+    "prepare_final_dataset.py",
+    "rebuild_scene.py",
+    "slice_blocks.py",
+    "visualize_pointnet2.py",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

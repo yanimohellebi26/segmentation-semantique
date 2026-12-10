@@ -14,6 +14,7 @@ sont ceux des checkpoints, ce qui permet un ``load_state_dict(strict=True)``.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
 from typing import Any
 
 import torch
@@ -38,7 +39,7 @@ class SetAbstraction(nn.Module):
         super().__init__()
         self.npoint, self.radius, self.nsample, self.group_all = npoint, radius, nsample, group_all
         channels = [in_channels, *mlp]
-        self.mlp_convs = nn.ModuleList(nn.Conv2d(c_in, c_out, 1) for c_in, c_out in zip(channels, channels[1:]))
+        self.mlp_convs = nn.ModuleList(nn.Conv2d(c_in, c_out, 1) for c_in, c_out in pairwise(channels))
         self.mlp_bns = nn.ModuleList(nn.BatchNorm2d(c) for c in mlp)
 
     def forward(self, xyz: torch.Tensor, points: torch.Tensor | None) -> tuple[torch.Tensor, torch.Tensor]:
@@ -55,7 +56,7 @@ class SetAbstraction(nn.Module):
             if points is not None:
                 grouped_points = ops.grouping_operation(points.transpose(1, 2).contiguous(), neighbours)
                 grouped = torch.cat([grouped, grouped_points], dim=1)
-        for conv, bn in zip(self.mlp_convs, self.mlp_bns):
+        for conv, bn in zip(self.mlp_convs, self.mlp_bns, strict=True):
             grouped = F.relu(bn(conv(grouped)))
         return new_xyz, grouped.max(dim=-1).values.transpose(1, 2)
 
@@ -66,7 +67,7 @@ class FeaturePropagation(nn.Module):
     def __init__(self, in_channels: int, mlp: Sequence[int]) -> None:
         super().__init__()
         channels = [in_channels, *mlp]
-        self.mlp_convs = nn.ModuleList(nn.Conv1d(c_in, c_out, 1) for c_in, c_out in zip(channels, channels[1:]))
+        self.mlp_convs = nn.ModuleList(nn.Conv1d(c_in, c_out, 1) for c_in, c_out in pairwise(channels))
         self.mlp_bns = nn.ModuleList(nn.BatchNorm1d(c) for c in mlp)
 
     def forward(
@@ -85,7 +86,7 @@ class FeaturePropagation(nn.Module):
             interpolated = ops.three_interpolate(points2.transpose(1, 2).contiguous(), idx, weight).transpose(1, 2)
         new_points = interpolated if points1 is None else torch.cat([points1, interpolated], dim=-1)
         new_points = new_points.transpose(1, 2)
-        for conv, bn in zip(self.mlp_convs, self.mlp_bns):
+        for conv, bn in zip(self.mlp_convs, self.mlp_bns, strict=True):
             new_points = F.relu(bn(conv(new_points)))
         return new_points.transpose(1, 2)
 

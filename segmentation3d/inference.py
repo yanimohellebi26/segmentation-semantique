@@ -72,7 +72,7 @@ def predict_proba(
         batch = np.stack([center(points[idx]) for idx in batch_idx]).astype(np.float32)
         log_proba = model(torch.from_numpy(batch).to(device))
         proba = log_proba.exp().cpu().numpy().astype(np.float64)
-        for idx, p in zip(batch_idx, proba):
+        for idx, p in zip(batch_idx, proba, strict=True):
             np.add.at(proba_sum, idx, p)
             np.add.at(votes, idx, 1)
     return proba_sum / np.maximum(votes, 1)[:, None]
