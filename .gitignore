@@ -39,7 +39,14 @@ objects_10classes/
 reconstructed_scenes/
 Pointnet2_PyTorch/
 __output__/
+objects/
+results/
+.pytest_cache/
+.ruff_cache/
 
 # Modèles entraînés
 *.pth
 data/test/*.copc.laz
+
+# Exceptions : petite scène d'exemple synthétique (pas de données Paris-Lille-3D)
+!examples/*.ply
