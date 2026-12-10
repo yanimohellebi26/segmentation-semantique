@@ -1,5 +1,7 @@
 ﻿# Segmentation Semantique 3D -- Scenes Urbaines
 
+[![CI](https://github.com/yanimohellebi26/segmentation-s-mantique/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/segmentation-s-mantique/actions/workflows/ci.yml)
+
 Segmentation semantique de **scenes urbaines 3D** (Dijon, Paris, Lille) a partir de nuages de points .ply annotes, avec **PointNet** et **PointNet++**.
 
 ## Stack

@@ -50,3 +50,5 @@ data/test/*.copc.laz
 
 # Exceptions : petite scène d'exemple synthétique (pas de données Paris-Lille-3D)
 !examples/*.ply
+# Workflows GitHub Actions (la règle *.yml ci-dessus vise les environnements conda)
+!.github/workflows/*.yml
