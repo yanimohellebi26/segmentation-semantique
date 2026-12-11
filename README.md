@@ -115,3 +115,7 @@ Les classes sont celles de la nomenclature Paris-Lille-3D (`classes.xml`) : autr
 ## Stack
 
 Python · PyTorch · NumPy · Matplotlib · pytest · ruff · GitHub Actions
+
+## Licence
+
+Code sous licence [MIT](LICENSE). Les données Paris-Lille-3D et la nomenclature `classes.xml` restent soumises aux conditions de leurs auteurs (voir [THIRD_PARTY.md](THIRD_PARTY.md)).
