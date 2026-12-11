@@ -1,6 +1,6 @@
 ﻿# Segmentation sémantique 3D de scènes urbaines
 
-[![CI](https://github.com/yanimohellebi26/segmentation-s-mantique/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/segmentation-s-mantique/actions/workflows/ci.yml)
+[![CI](https://github.com/yanimohellebi26/segmentation-semantique/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/segmentation-semantique/actions/workflows/ci.yml)
 
 Classification de **chaque point** de nuages de points LiDAR urbains (Paris et Lille, jeu de données [Paris-Lille-3D](THIRD_PARTY.md#jeu-de-données-paris-lille-3d)) en 12 classes sémantiques avec **PointNet++**, réimplémenté en PyTorch pur : l'inférence tourne sur CPU, sans extension CUDA à compiler.
 
