@@ -52,3 +52,5 @@ data/test/*.copc.laz
 !examples/*.ply
 # Workflows GitHub Actions (la règle *.yml ci-dessus vise les environnements conda)
 !.github/workflows/*.yml
+# Images du README (rendus générés par scripts/render_readme_figures.py)
+!docs/*.png

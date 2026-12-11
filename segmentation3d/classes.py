@@ -14,19 +14,22 @@ import numpy as np
 
 # Identifiant Paris-Lille-3D -> (nom affiché, couleur RGB 0-255).
 # Ordre = indice de classe du modèle à 12 classes.
+# Couleurs choisies pour que les classes qui se côtoient le plus (arbre, bâtiment,
+# piéton, poubelle mobile, panneau publicitaire) restent distinctes pour les
+# daltoniens ; « autre » est en gris neutre.
 PARIS_LILLE_12 = (
-    (100000000, "autre", (150, 150, 150)),
-    (203000000, "bâtiment", (214, 96, 77)),
-    (302020600, "panneau de circulation", (255, 217, 47)),
-    (302020700, "panneau publicitaire", (247, 129, 191)),
-    (302020900, "poubelle fixe", (166, 86, 40)),
-    (302030200, "barrière", (255, 127, 0)),
-    (302040700, "console d'éclairage", (255, 255, 153)),
-    (303020000, "piéton", (228, 26, 28)),
-    (303030204, "vélo garé", (55, 126, 184)),
-    (303050500, "poubelle mobile", (152, 78, 163)),
-    (304000000, "végétation (autre)", (166, 216, 84)),
-    (304020000, "arbre", (27, 120, 55)),
+    (100000000, "autre", (140, 140, 140)),
+    (203000000, "bâtiment", (37, 125, 224)),
+    (302020600, "panneau de circulation", (226, 77, 139)),
+    (302020700, "panneau publicitaire", (242, 166, 0)),
+    (302020900, "poubelle fixe", (143, 90, 46)),
+    (302030200, "barrière", (236, 70, 71)),
+    (302040700, "console d'éclairage", (152, 135, 239)),
+    (303020000, "piéton", (244, 114, 48)),
+    (303030204, "vélo garé", (238, 127, 172)),
+    (303050500, "poubelle mobile", (106, 76, 226)),
+    (304000000, "végétation (autre)", (123, 201, 111)),
+    (304020000, "arbre", (0, 184, 148)),
 )
 
 RAW_TO_INDEX: dict[int, int] = {raw: i for i, (raw, _, _) in enumerate(PARIS_LILLE_12)}
