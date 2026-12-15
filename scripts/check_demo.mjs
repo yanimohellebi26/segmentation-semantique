@@ -1,0 +1,195 @@
+// Vérification de bout en bout de la démo web (dossier demo/) dans Chrome headless, sans dépendance npm.
+// Pilote Chrome par le protocole DevTools (Node 22+ : WebSocket et fetch globaux).
+//
+//   node scripts/check_demo.mjs                      # sert demo/ en local puis vérifie
+//   node scripts/check_demo.mjs https://…vercel.app  # vérifie la démo déployée
+//   node scripts/check_demo.mjs --screenshots=__output__  # enregistre aussi des captures
+//   CHROME_PATH=/usr/bin/chromium node scripts/check_demo.mjs
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, statSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { tmpdir } from "node:os";
+import { extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const DEMO = join(ROOT, "demo");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".webp": "image/webp", ".jpg": "image/jpeg" };
+
+function serveDemo() {
+  const server = createServer((req, res) => {
+    const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, "");
+    let file = join(DEMO, path || "index.html");
+    if (!file.startsWith(DEMO)) return res.writeHead(403).end();
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
+    if (!existsSync(file)) return res.writeHead(404).end();
+    res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream" }).end(readFileSync(file));
+  });
+  server.listen(0, "127.0.0.1");
+  return once(server, "listening").then(() => ({ url: `http://127.0.0.1:${server.address().port}/`, close: () => server.close() }));
+}
+
+function connect(url) {
+  const socket = new WebSocket(url);
+  const pending = new Map();
+  const listeners = [];
+  let id = 0;
+  socket.addEventListener("message", (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.id && pending.has(msg.id)) {
+      const { ok, ko } = pending.get(msg.id);
+      pending.delete(msg.id);
+      msg.error ? ko(new Error(msg.error.message)) : ok(msg.result);
+    } else if (msg.method) listeners.forEach((fn) => fn(msg));
+  });
+  return new Promise((ok, ko) => {
+    socket.addEventListener("error", ko, { once: true });
+    socket.addEventListener("open", () =>
+      ok({
+        send: (method, params = {}) =>
+          new Promise((done, fail) => {
+            pending.set(++id, { ok: done, ko: fail });
+            socket.send(JSON.stringify({ id, method, params }));
+          }),
+        on: (fn) => listeners.push(fn),
+        close: () => socket.close(),
+      }),
+    );
+  });
+}
+
+async function launchChrome() {
+  const profile = mkdtempSync(join(tmpdir(), "seg3d-chrome-"));
+  const chrome = spawn(process.env.CHROME_PATH || "google-chrome", [
+    "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
+    "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank",
+  ]);
+  const port = await new Promise((ok, ko) => {
+    let buffer = "";
+    const timer = setTimeout(() => ko(new Error(`Chrome n'a pas démarré :\n${buffer}`)), 15000);
+    chrome.stderr.on("data", (chunk) => {
+      buffer += chunk;
+      const m = buffer.match(/ws:\/\/[^:\s]+:(\d+)\/devtools\/browser/);
+      if (m) {
+        clearTimeout(timer);
+        ok(m[1]);
+      }
+    });
+    chrome.once("exit", (code) => ko(new Error(`Chrome s'est arrêté (${code}) :\n${buffer}`)));
+  });
+  const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json());
+  const page = await connect(targets.find((t) => t.type === "page").webSocketDebuggerUrl);
+  const close = async () => {
+    page.close();
+    chrome.kill("SIGTERM");
+    await Promise.race([once(chrome, "exit"), sleep(3000)]);
+    if (chrome.exitCode === null) chrome.kill("SIGKILL");
+    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
+  };
+  return { page, close };
+}
+
+const results = [];
+function check(name, ok, detail = "") {
+  results.push(ok);
+  console.log(`${ok ? "ok  " : "ÉCHEC"} ${name}${detail ? ` — ${detail}` : ""}`);
+}
+
+const args = process.argv.slice(2);
+const screenshots = args.find((a) => a.startsWith("--screenshots="))?.split("=")[1] || process.env.SCREENSHOTS;
+const target = args.find((a) => !a.startsWith("--"));
+const server = target ? null : await serveDemo();
+const url = target || server.url;
+const { page, close } = await launchChrome();
+const errors = [];
+page.on((msg) => {
+  if (msg.method === "Runtime.exceptionThrown") errors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
+  if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") errors.push(msg.params.args.map((a) => a.value ?? a.description).join(" "));
+  if (msg.method === "Network.responseReceived" && msg.params.response.status >= 400) errors.push(`HTTP ${msg.params.response.status} ${msg.params.response.url}`);
+});
+const evaluate = async (expression) => {
+  const { result, exceptionDetails } = await page.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+  if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
+  return result.value;
+};
+const waitFor = async (expression, timeout = 15000) => {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await evaluate(expression)) return true;
+    await sleep(100);
+  }
+  return false;
+};
+// Part des pixels non blancs d'un canevas, et part des pixels « rouge erreur ».
+const PIXELS = (id) => `(() => {
+  const c = document.getElementById(${JSON.stringify(id)});
+  const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  let ink = 0, red = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i] < 240 || d[i + 1] < 240 || d[i + 2] < 240) ink++;
+    if (d[i] > 180 && d[i + 1] < 110 && d[i + 2] < 110) red++;
+  }
+  return { ink: ink / (d.length / 4), red: red / (d.length / 4) };
+})()`;
+const shot = async (name) => {
+  if (!screenshots) return;
+  const { data } = await page.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
+  writeFileSync(join(screenshots, name), Buffer.from(data, "base64"));
+};
+
+try {
+  await page.send("Page.enable");
+  await page.send("Runtime.enable");
+  await page.send("Network.enable");
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await page.send("Page.navigate", { url });
+
+  check("cinq onglets de blocs", await waitFor("document.querySelectorAll('.block-tab').length === 5"));
+  check("vues du premier bloc chargées", await waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'"));
+  const first = await evaluate(PIXELS("canvas-truth"));
+  check("vue vérité terrain dessinée", first.ink > 0.01, `${(first.ink * 100).toFixed(1)} % de pixels non blancs`);
+  check("titre du bloc 312", (await evaluate("document.getElementById('block-title').textContent")).includes("bloc 312"));
+
+  await evaluate("document.querySelectorAll('.block-tab')[4].click()");
+  await waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'");
+  const stats = await evaluate("document.getElementById('block-stats').textContent");
+  check("bloc 63 : 0 % de points justes", stats.includes("0,0 %") && stats.includes("bâtiment prédit arbre"), stats);
+
+  await evaluate("document.querySelector('[data-mode=errors]').click()");
+  await sleep(200);
+  const red = await evaluate(PIXELS("canvas-right"));
+  check("mode erreurs : points rouges", red.red > 0.005, `${(red.red * 100).toFixed(1)} % de pixels rouges`);
+  check("légende des erreurs visible", await evaluate("!document.querySelector('.error-key').hidden"));
+
+  await evaluate("const a = document.getElementById('angle'); a.value = '18'; a.dispatchEvent(new Event('input'))");
+  check("curseur d'angle → 180°", (await evaluate("document.getElementById('angle-value').textContent")) === "180°");
+
+  const tiles = await evaluate("[...document.querySelectorAll('.tile-value')].map(n => n.textContent)");
+  check("tuiles de métriques", JSON.stringify(tiles) === JSON.stringify(["77,0 %", "23,2 %", "74,4 %"]), tiles.join(" | "));
+  check("IoU : 10 classes", (await evaluate("document.querySelectorAll('.iou-track').length")) === 10);
+  check("matrice 10 × 10", (await evaluate("document.querySelectorAll('#matrix tbody td').length")) === 100);
+  const honest = await evaluate("document.getElementById('honest-list').textContent");
+  check("lecture honnête : bâtiment → arbre 99,3 %", honest.includes("99,3 % des points de bâtiment"));
+  check("tableau des 12 classes", (await evaluate("document.querySelectorAll('#class-table tbody tr').length")) === 12);
+  await shot("demo-desktop.png");
+
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(300);
+  const overflow = await evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
+  check("mobile 390 px : pas de défilement horizontal", overflow <= 0, `${overflow} px`);
+  await shot("demo-mobile.png");
+
+  check("aucune erreur JavaScript ni ressource manquante", errors.length === 0, errors.join(" ; "));
+} catch (error) {
+  check("exécution", false, error.message);
+} finally {
+  await close();
+  server?.close();
+}
+const failed = results.filter((ok) => !ok).length;
+console.log(failed ? `${failed} vérification(s) en échec sur ${results.length}` : `${results.length} vérifications sur ${results.length} passent`);
+process.exit(failed ? 1 : 0);

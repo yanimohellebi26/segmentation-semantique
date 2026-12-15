@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/yanimohellebi26/segmentation-semantique/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/segmentation-semantique/actions/workflows/ci.yml)
 
+**Démo en ligne : [segmentation-semantique.vercel.app](https://segmentation-semantique.vercel.app)**. Relecture des prédictions de PointNet++ sur cinq blocs de test : vérité terrain, prédiction et erreurs, à faire tourner. Elle ne publie que des vues rendues et des comptes de points ([`scripts/build_demo.py`](scripts/build_demo.py)).
+
 Classification de **chaque point** de nuages de points LiDAR urbains (Paris et Lille, jeu de données [Paris-Lille-3D](THIRD_PARTY.md#jeu-de-données-paris-lille-3d)) en 12 classes sémantiques avec **PointNet++**, réimplémenté en PyTorch pur : l'inférence tourne sur CPU, sans extension CUDA à compiler.
 
 ![Bloc de test en rotation : vérité terrain à gauche, prédiction de PointNet++ à droite](docs/rotation_bloc_test.gif)

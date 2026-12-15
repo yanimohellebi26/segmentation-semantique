@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Segmentation sémantique 3D urbaine — PointNet++ sur Paris-Lille-3D</title>
+  <meta name="description" content="Relecture des prédictions de PointNet++ sur des blocs LiDAR de Paris et Lille : faites tourner chaque bloc, comparez vérité terrain et prédiction, et lisez les métriques par classe.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Segmentation sémantique 3D urbaine — PointNet++">
+  <meta property="og:description" content="Cinq blocs LiDAR de test à faire tourner : vérité terrain, prédiction et erreurs, avec l'IoU par classe et la matrice de confusion.">
+  <meta property="og:image" content="assets/apercu.jpg">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='9' cy='20' r='5' fill='%2300b894'/%3E%3Ccircle cx='21' cy='11' r='5' fill='%23257de0'/%3E%3Ccircle cx='22' cy='24' r='4' fill='%23f47230'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#visionneuse">Aller à la visionneuse</a>
+
+  <header class="hero wrap">
+    <p class="eyebrow">Projet de recherche · nuages de points LiDAR · PointNet++</p>
+    <h1>Segmentation sémantique 3D de scènes urbaines</h1>
+    <p class="lead">
+      Un relevé LiDAR de rue est un nuage de millions de points. Le réseau PointNet++ donne à chacun une classe :
+      arbre, piéton, bâtiment, poubelle… Faites tourner cinq blocs de test de 10&nbsp;m&nbsp;×&nbsp;10&nbsp;m
+      (Paris et Lille, jeu de données Paris-Lille-3D) et comparez la vérité terrain à la prédiction du modèle.
+    </p>
+    <p class="replay-note">
+      <strong>Mode relecture.</strong> Les prédictions ont été calculées hors ligne avec le modèle évalué ;
+      la page affiche des vues rendues et des comptes de points, sans rien calculer ni télécharger de données brutes.
+    </p>
+    <nav class="hero-links" aria-label="Liens du projet">
+      <a class="button primary" href="https://github.com/yanimohellebi26/segmentation-semantique">Code sur GitHub</a>
+      <a class="button" href="#resultats">Résultats sur tout le jeu de test</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="visionneuse" class="wrap section" aria-labelledby="titre-visionneuse">
+      <h2 id="titre-visionneuse">Cinq blocs de test</h2>
+      <p class="section-lead">Glissez sur une vue pour tourner autour du bloc ; les deux vues restent alignées.</p>
+
+      <div class="block-picker" role="tablist" aria-label="Choix du bloc de test" id="block-picker"></div>
+
+      <div class="viewer" id="viewer" aria-busy="true">
+        <figure class="panel">
+          <figcaption class="panel-head">
+            <span class="panel-title">Vérité terrain</span>
+            <span class="panel-hint">annotation du jeu de données</span>
+          </figcaption>
+          <div class="stage">
+            <canvas id="canvas-truth" width="640" height="480" role="img" aria-label="Vérité terrain du bloc"></canvas>
+            <div class="loading" hidden>Chargement des vues…</div>
+          </div>
+        </figure>
+        <figure class="panel">
+          <figcaption class="panel-head">
+            <div class="segmented" role="group" aria-label="Vue de droite">
+              <button type="button" data-mode="pred" aria-pressed="true">Prédiction PointNet++</button>
+              <button type="button" data-mode="errors" aria-pressed="false">Erreurs</button>
+            </div>
+          </figcaption>
+          <div class="stage">
+            <canvas id="canvas-right" width="640" height="480" role="img" aria-label="Prédiction du modèle pour le bloc"></canvas>
+            <div class="loading" hidden>Chargement des vues…</div>
+          </div>
+        </figure>
+      </div>
+
+      <div class="controls">
+        <button type="button" class="button small" id="play" aria-pressed="true">Pause</button>
+        <label class="angle">
+          <span>Angle de vue</span>
+          <input type="range" id="angle" min="0" max="35" step="1" value="0">
+          <output id="angle-value" for="angle">0°</output>
+        </label>
+      </div>
+
+      <div class="block-info" aria-live="polite">
+        <div class="block-text">
+          <h3 id="block-title">—</h3>
+          <p id="block-note"></p>
+          <p class="block-stats" id="block-stats"></p>
+        </div>
+        <div class="composition">
+          <p class="mini-title">Répartition des points du bloc</p>
+          <div class="seg-row"><span class="seg-label">Vérité</span><div class="seg-bar" id="bar-truth"></div></div>
+          <div class="seg-row"><span class="seg-label">Prédiction</span><div class="seg-bar" id="bar-pred"></div></div>
+          <ul class="legend" id="block-legend" aria-label="Légende des classes"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultats" class="wrap section" aria-labelledby="titre-resultats">
+      <h2 id="titre-resultats">Résultats sur tout le jeu de test</h2>
+      <p class="section-lead" id="results-lead"></p>
+
+      <div class="tiles" id="tiles"></div>
+
+      <div class="charts">
+        <figure class="chart-card">
+          <figcaption>
+            <h3>IoU par classe</h3>
+            <p class="chart-sub">Intersection sur union entre points prédits et points réels de chaque classe. Nombre de points de test entre parenthèses.</p>
+          </figcaption>
+          <div class="iou-chart" id="iou-chart"></div>
+        </figure>
+
+        <figure class="chart-card">
+          <figcaption>
+            <h3>Matrice de confusion</h3>
+            <p class="chart-sub">Ligne = classe réelle, colonne = classe prédite. Chaque ligne est normalisée : la case dit quelle part des points de cette classe a reçu chaque prédiction.</p>
+          </figcaption>
+          <div class="matrix-scroll"><table class="matrix" id="matrix"></table></div>
+          <div class="ramp-legend" aria-hidden="true"><span>0 %</span><span class="ramp"></span><span>100 %</span></div>
+        </figure>
+      </div>
+
+      <details class="table-view">
+        <summary>Voir les chiffres par classe sous forme de tableau</summary>
+        <div class="table-scroll"><table id="class-table"></table></div>
+      </details>
+
+      <div class="honest">
+        <h3>Lecture honnête</h3>
+        <ul id="honest-list"></ul>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="titre-methode">
+      <h2 id="titre-methode">Comment c'est fait</h2>
+      <ol class="steps">
+        <li><strong>Données.</strong> Les relevés annotés Paris-Lille-3D sont découpés en blocs de 10&nbsp;m&nbsp;×&nbsp;10&nbsp;m, tirés au hasard en 610 blocs d'entraînement, 183 de validation et 181 de test. Douze classes d'objets urbains sont gardées ; le sol et la chaussée sont retirés.</li>
+        <li><strong>Modèle.</strong> PointNet++ à quatre niveaux : échantillonnage par point le plus éloigné, voisinages de 0,1 à 0,8&nbsp;m, petits réseaux partagés, puis propagation des caractéristiques jusqu'à chaque point. Entraîné en juin 2025 sur GPU.</li>
+        <li><strong>Inférence sur CPU.</strong> Les opérateurs, d'habitude des extensions CUDA, sont réécrits en PyTorch pur : une commande segmente n'importe quel fichier PLY.</li>
+        <li><strong>Évaluation.</strong> Chaque point des blocs de test reçoit une prédiction ; les métriques ci-dessus en sont tirées et ont été reproduites à l'identique par une seconde exécution.</li>
+      </ol>
+      <pre class="code"><code>pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+python -m segmentation3d.infer examples/rue_synthetique.ply \
+    --checkpoint models/best_pointnet2_final_100epochs.pth --output results/</code></pre>
+      <p class="fine">Installation, poids du modèle et régénération de cette page : voir le <a href="https://github.com/yanimohellebi26/segmentation-semantique#readme">README</a> (<code>python scripts/build_demo.py</code>).</p>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>
+      Données : <strong>Paris-Lille-3D</strong>, N. Roynard, J.-E. Deschaud, F. Goulette, <em>IJRR</em> 2018 (MINES ParisTech).
+      Les vues sont des rendus de blocs de test ; les nuages de points ne sont pas redistribués.
+      Architecture : <strong>PointNet++</strong>, C. R. Qi, L. Yi, H. Su, L. J. Guibas, NeurIPS 2017.
+    </p>
+    <p>Code sous licence MIT · <a href="https://github.com/yanimohellebi26/segmentation-semantique">github.com/yanimohellebi26/segmentation-semantique</a></p>
+  </footer>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <noscript><p class="wrap">Cette page a besoin de JavaScript pour afficher les vues et les graphiques. Les mêmes résultats sont dans le README du dépôt GitHub.</p></noscript>
+</body>
+</html>

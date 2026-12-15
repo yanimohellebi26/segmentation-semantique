@@ -1,0 +1,649 @@
+{
+ "source": "scripts/build_demo.py",
+ "frames": 36,
+ "columns": 6,
+ "frame_size": [
+  640,
+  480
+ ],
+ "modes": [
+  "truth",
+  "pred",
+  "errors"
+ ],
+ "classes": [
+  {
+   "index": 0,
+   "name": "autre",
+   "color": "#8c8c8c"
+  },
+  {
+   "index": 1,
+   "name": "bâtiment",
+   "color": "#257de0"
+  },
+  {
+   "index": 2,
+   "name": "panneau de circulation",
+   "color": "#e24d8b"
+  },
+  {
+   "index": 3,
+   "name": "panneau publicitaire",
+   "color": "#f2a600"
+  },
+  {
+   "index": 4,
+   "name": "poubelle fixe",
+   "color": "#8f5a2e"
+  },
+  {
+   "index": 5,
+   "name": "barrière",
+   "color": "#ec4647"
+  },
+  {
+   "index": 6,
+   "name": "console d'éclairage",
+   "color": "#9887ef"
+  },
+  {
+   "index": 7,
+   "name": "piéton",
+   "color": "#f47230"
+  },
+  {
+   "index": 8,
+   "name": "vélo garé",
+   "color": "#ee7fac"
+  },
+  {
+   "index": 9,
+   "name": "poubelle mobile",
+   "color": "#6a4ce2"
+  },
+  {
+   "index": 10,
+   "name": "végétation (autre)",
+   "color": "#7bc96f"
+  },
+  {
+   "index": 11,
+   "name": "arbre",
+   "color": "#00b894"
+  }
+ ],
+ "colors": {
+  "correct": "#d4d4d4",
+  "wrong": "#dc3c3d"
+ },
+ "metrics": {
+  "checkpoint": "best_pointnet2_final_100epochs.pth",
+  "checkpoint_sha256": "f6f2f7daca6d88341886614c7ed0485c332d8b6a7a0e73a22bc2a72f48980e85",
+  "num_blocks": 181,
+  "num_points": 4628769,
+  "overall_accuracy": 0.7695914399703248,
+  "mean_iou": 0.23248685414476702,
+  "mean_class_accuracy": 0.3029468571009522,
+  "classes_present": 10,
+  "majority_baseline": {
+   "class": 11,
+   "accuracy": 0.7437571414775721
+  },
+  "per_class": [
+   {
+    "index": 0,
+    "name": "autre",
+    "support": 91874,
+    "iou": 0.07633305609463081,
+    "recall": 0.10788688856477349,
+    "predicted": 47890
+   },
+   {
+    "index": 1,
+    "name": "bâtiment",
+    "support": 759028,
+    "iou": 0.0,
+    "recall": 0.0,
+    "predicted": 0
+   },
+   {
+    "index": 2,
+    "name": "panneau de circulation",
+    "support": 0,
+    "iou": null,
+    "recall": null,
+    "predicted": 0
+   },
+   {
+    "index": 3,
+    "name": "panneau publicitaire",
+    "support": 18923,
+    "iou": 0.3164087624380462,
+    "recall": 0.441948951011996,
+    "predicted": 15871
+   },
+   {
+    "index": 4,
+    "name": "poubelle fixe",
+    "support": 4892,
+    "iou": 0.0,
+    "recall": 0.0,
+    "predicted": 0
+   },
+   {
+    "index": 5,
+    "name": "barrière",
+    "support": 14598,
+    "iou": 0.0,
+    "recall": 0.0,
+    "predicted": 0
+   },
+   {
+    "index": 6,
+    "name": "console d'éclairage",
+    "support": 0,
+    "iou": null,
+    "recall": null,
+    "predicted": 0
+   },
+   {
+    "index": 7,
+    "name": "piéton",
+    "support": 127237,
+    "iou": 0.4456072822468337,
+    "recall": 0.5859537713086602,
+    "predicted": 114629
+   },
+   {
+    "index": 8,
+    "name": "vélo garé",
+    "support": 38383,
+    "iou": 0.0,
+    "recall": 0.0,
+    "predicted": 0
+   },
+   {
+    "index": 9,
+    "name": "poubelle mobile",
+    "support": 66885,
+    "iou": 0.7127540368714689,
+    "recall": 0.9034611646856545,
+    "predicted": 78324
+   },
+   {
+    "index": 10,
+    "name": "végétation (autre)",
+    "support": 64269,
+    "iou": 0.0,
+    "recall": 0.0,
+    "predicted": 0
+   },
+   {
+    "index": 11,
+    "name": "arbre",
+    "support": 3442680,
+    "iou": 0.7737654037966903,
+    "recall": 0.9902177954384375,
+    "predicted": 4372055
+   }
+  ],
+  "confusion_matrix": [
+   [
+    9912,
+    0,
+    0,
+    1519,
+    0,
+    0,
+    0,
+    8212,
+    0,
+    7175,
+    0,
+    65056
+   ],
+   [
+    1162,
+    0,
+    0,
+    1630,
+    0,
+    0,
+    0,
+    2302,
+    0,
+    165,
+    0,
+    753769
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    2751,
+    0,
+    0,
+    8363,
+    0,
+    0,
+    0,
+    373,
+    0,
+    0,
+    0,
+    7436
+   ],
+   [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    4850,
+    0,
+    40
+   ],
+   [
+    2838,
+    0,
+    0,
+    1332,
+    0,
+    0,
+    0,
+    7711,
+    0,
+    2,
+    0,
+    2715
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    2293,
+    0,
+    0,
+    345,
+    0,
+    0,
+    0,
+    74555,
+    0,
+    396,
+    0,
+    49648
+   ],
+   [
+    8908,
+    0,
+    0,
+    83,
+    0,
+    0,
+    0,
+    3464,
+    0,
+    374,
+    0,
+    25554
+   ],
+   [
+    4028,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    297,
+    0,
+    60428,
+    0,
+    2132
+   ],
+   [
+    2196,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    5336,
+    0,
+    35,
+    0,
+    56702
+   ],
+   [
+    13800,
+    0,
+    0,
+    2599,
+    0,
+    0,
+    0,
+    12379,
+    0,
+    4899,
+    0,
+    3409003
+   ]
+  ]
+ },
+ "blocks": [
+  {
+   "id": "lille1_block_312",
+   "city": "lille1",
+   "number": 312,
+   "note": "Un arbre et un panneau publicitaire : l'arbre est entièrement juste, mais 3 503 des 3 778 points du panneau sont pris pour un arbre.",
+   "points": 21337,
+   "ignored": 0,
+   "correct": 17834,
+   "accuracy": 0.8358250925622158,
+   "truth_counts": [
+    0,
+    0,
+    0,
+    3778,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    17559
+   ],
+   "pred_counts": [
+    0,
+    0,
+    0,
+    275,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    21062
+   ],
+   "correct_counts": [
+    0,
+    0,
+    0,
+    275,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    17559
+   ],
+   "main_error": {
+    "truth": 3,
+    "pred": 11,
+    "points": 3503
+   }
+  },
+  {
+   "id": "lille1_block_11",
+   "city": "lille1",
+   "number": 11,
+   "note": "Piétons et poubelles mobiles : 86 % des points de piéton sont retrouvés, 46 % de ceux de poubelle mobile.",
+   "points": 9353,
+   "ignored": 0,
+   "correct": 6443,
+   "accuracy": 0.6888698813215012,
+   "truth_counts": [
+    52,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    5477,
+    0,
+    3824,
+    0,
+    0
+   ],
+   "pred_counts": [
+    1246,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    4686,
+    0,
+    1763,
+    0,
+    1658
+   ],
+   "correct_counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    4686,
+    0,
+    1757,
+    0,
+    0
+   ],
+   "main_error": {
+    "truth": 9,
+    "pred": 0,
+    "points": 1246
+   }
+  },
+  {
+   "id": "lille1_block_277",
+   "city": "lille1",
+   "number": 277,
+   "note": "Des arbres et quelques piétons : tout est prédit « arbre ». Les 94 % de points justes ne viennent que de la classe majoritaire.",
+   "points": 41663,
+   "ignored": 0,
+   "correct": 39027,
+   "accuracy": 0.9367304322780404,
+   "truth_counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2636,
+    0,
+    0,
+    0,
+    39027
+   ],
+   "pred_counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    41663
+   ],
+   "correct_counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    39027
+   ],
+   "main_error": {
+    "truth": 7,
+    "pred": 11,
+    "points": 2636
+   }
+  },
+  {
+   "id": "paris_block_59",
+   "city": "paris",
+   "number": 59,
+   "note": "Surtout des piétons (12 887 points) : 102 seulement sont reconnus, le reste devient « arbre ».",
+   "points": 20552,
+   "ignored": 0,
+   "correct": 3584,
+   "accuracy": 0.17438692098092642,
+   "truth_counts": [
+    4183,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    12887,
+    0,
+    0,
+    0,
+    3482
+   ],
+   "pred_counts": [
+    11,
+    0,
+    0,
+    82,
+    0,
+    0,
+    0,
+    166,
+    0,
+    0,
+    0,
+    20293
+   ],
+   "correct_counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    102,
+    0,
+    0,
+    0,
+    3482
+   ],
+   "main_error": {
+    "truth": 7,
+    "pred": 11,
+    "points": 12706
+   }
+  },
+  {
+   "id": "lille1_block_63",
+   "city": "lille1",
+   "number": 63,
+   "note": "Une façade de bâtiment : chaque point est prédit « arbre ».",
+   "points": 40524,
+   "ignored": 0,
+   "correct": 0,
+   "accuracy": 0.0,
+   "truth_counts": [
+    1466,
+    39058,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "pred_counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    40524
+   ],
+   "correct_counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "main_error": {
+    "truth": 1,
+    "pred": 11,
+    "points": 39058
+   }
+  }
+ ]
+}
