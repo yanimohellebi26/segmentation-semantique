@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/yanimohellebi26/segmentation-semantique/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/segmentation-semantique/actions/workflows/ci.yml)
 
-**Démo en ligne : [segmentation-semantique.vercel.app](https://segmentation-semantique.vercel.app)**. Six zones de deux rues absentes de l'entraînement (Lille2 et Paris), à faire tourner : vérité terrain, Point Transformer V3, PointNet++ et points mal classés, avec l'IoU par classe de chaque rue. La page ne publie que des vues rendues et des comptes de points ([`scripts/build_demo.py`](scripts/build_demo.py)).
+**Démo en ligne : [segmentation-semantique.vercel.app](https://segmentation-semantique.vercel.app)**. Six zones de deux rues absentes de l'entraînement (Lille2 et Paris), à faire tourner : vérité terrain, Point Transformer V3, PointNet++ et points mal classés, avec l'IoU par classe de chaque rue. Trois zones d'Ajaccio et de Dijon, villes absentes des données annotées, montrent en plus la prédiction d'un modèle entraîné sur les quatre rues, sans score possible. La page ne publie que des vues rendues et des comptes de points ([`scripts/build_demo.py`](scripts/build_demo.py)).
 
 Chaque point d'un relevé LiDAR de rue reçoit une classe parmi les neuf notées du benchmark [Paris-Lille-3D](THIRD_PARTY.md#paris-lille-3d-version-benchmark-à-10-classes) : sol, bâtiment, poteau/panneau/feu, potelet, poubelle, barrière, piéton, voiture, végétation. Le modèle principal est **Point Transformer V3** initialisé avec les poids pré-entraînés **Utonia** (ICML 2026), affiné sur trois rues annotées et noté sur la quatrième, entière. La référence est le PointNet++ de 2025 (section [Version 2025](#version-2025--pointnet-sur-des-blocs-tirés-au-hasard)), réentraîné sur les mêmes rues avec la même perte et la même évaluation.
 
@@ -43,7 +43,7 @@ Sur Paris, PointNet++ ne reconnaît presque plus les piétons (IoU 7,5 %) ni les
 - **Un seul entraînement par découpage.** Les hyperparamètres ont été fixés avant toute évaluation (recette d'affinage de Pointcept), avec la graine 0, et c'est le modèle de la dernière étape qui est noté : aucune rue de test n'a servi à régler quoi que ce soit. L'écart entre graines n'est pas mesuré, et la référence PointNet++ n'a pas été réglée non plus.
 - **La précision globale flatte les deux modèles.** Le sol et les bâtiments font 90,6 % des points notés de Lille2 et 72,5 % de ceux de Paris. Le mIoU, qui pèse autant un potelet qu'une façade, est l'indicateur à retenir.
 - **Classes les plus faibles.** La poubelle sur Paris (IoU 54,9 % : 24 % de ses points pris pour « barrière », 15 % pour « voiture »), la barrière sur Lille2 (76,6 %) et la végétation sur Lille2 (83,4 %, 12 % de ses points pris pour « sol »).
-- **Pas comparable au classement officiel**, calculé sur des rues d'Ajaccio et de Dijon dont les étiquettes ne sont pas publiques.
+- **Pas comparable au classement officiel**, calculé sur des rues d'Ajaccio et de Dijon dont les étiquettes ne sont pas publiques. La démo en montre trois zones, sans score.
 - **Poids non commerciaux.** Les poids Utonia sont sous licence CC BY-NC 4.0 ; les poids affinés en dérivent et ne sont pas publiés ici.
 
 ## Reproduire
@@ -65,7 +65,15 @@ python -m segmentation3d.baseline_pointnet2 train --data $D --train Lille1_1 Lil
 python -m segmentation3d.baseline_pointnet2 evaluate $D/Lille2.ply --checkpoint runs/pointnet2_test-Lille2/last.pth \
     --report runs/pointnet2_test-Lille2/eval_Lille2.json --save-pred runs/pointnet2_test-Lille2
 
-# Même chose pour Paris : --train Lille1_1 Lille1_2 Lille2, puis la démo et les figures du README
+# Même chose pour Paris : --train Lille1_1 Lille1_2 Lille2
+
+# Modèle sur les quatre rues, appliqué à Ajaccio et Dijon (fichiers de test, sans étiquettes)
+T=data/npm3d/test_10_classes
+python -m segmentation3d.finetune --data $D --train Lille1_1 Lille1_2 Lille2 Paris --out runs/utonia_all
+python -m segmentation3d.evaluate_npm3d $T/ajaccio_2.ply $T/ajaccio_57.ply $T/dijon_9.ply --no-labels \
+    --checkpoint runs/utonia_all/last.pth --report runs/utonia_all/predict_test.json --save-pred runs/utonia_all
+
+# Démo et figures du README
 python scripts/build_demo.py --data data/npm3d --runs runs --docs docs
 ```
 

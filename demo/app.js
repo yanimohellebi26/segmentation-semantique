@@ -83,7 +83,7 @@ function bindTip(node, html) {
   node.addEventListener("blur", () => (tooltip.hidden = true));
 }
 
-const zoneLabel = (b) => (b.unseen ? `${b.city} · ville jamais vue` : `${b.city} · zone ${b.number}`);
+const zoneLabel = (b) => `${b.city} · zone ${b.number}`;
 
 /* ── Visionneuse ────────────────────────────────────── */
 function createViewer(demo) {
@@ -204,9 +204,11 @@ function createViewer(demo) {
   }
 
   const picker = $("#block-picker");
+  const perCity = {};
+  for (const b of demo.blocks) if (b.unseen) b.number = perCity[b.city] = (perCity[b.city] || 0) + 1;
   const tabs = demo.blocks.map((b, i) => {
     const score = b.unseen
-      ? "sans vérité terrain"
+      ? "ville jamais vue, sans vérité terrain"
       : `points justes : PTv3 ${pct(b.models.ptv3.accuracy, 0)}, PointNet++ ${pct(b.models.pn2.accuracy, 0)}`;
     const tab = el("button", { type: "button", role: "tab", class: "block-tab", "aria-controls": "viewer", "aria-selected": "false", tabindex: "-1" }, [
       el("img", { src: `assets/blocks/${b.id}-thumb.webp`, alt: "", width: "320", height: "240", loading: "lazy" }),
@@ -269,7 +271,7 @@ function createViewer(demo) {
     $("#block-title").textContent = `${zoneLabel(b)} — ${NF.format(b.points)} points`;
     $("#block-note").textContent = b.unseen
       ? "Ville absente de l'entraînement, dont les étiquettes ne sont pas publiques : la prédiction ne peut pas être notée ici. " +
-        "Elle montre le modèle hors de Paris et de Lille, sur un relevé fait avec le même véhicule."
+        "Le modèle montré ici a appris sur les quatre rues annotées de Paris et de Lille."
       : b.note;
     const rows = $("#bars");
     rows.replaceChildren();

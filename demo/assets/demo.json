@@ -996,6 +996,87 @@
      }
     }
    }
+  },
+  {
+   "id": "ajaccio-2",
+   "street": "ajaccio_2",
+   "city": "Ajaccio",
+   "number": null,
+   "left": "refl",
+   "right": [
+    "ptv3"
+   ],
+   "unseen": true,
+   "points": 1025484,
+   "models": {
+    "ptv3": {
+     "pred_counts": [
+      685650,
+      28852,
+      7591,
+      0,
+      559,
+      16743,
+      1168,
+      119383,
+      165538
+     ]
+    }
+   }
+  },
+  {
+   "id": "ajaccio-57",
+   "street": "ajaccio_57",
+   "city": "Ajaccio",
+   "number": null,
+   "left": "refl",
+   "right": [
+    "ptv3"
+   ],
+   "unseen": true,
+   "points": 1220890,
+   "models": {
+    "ptv3": {
+     "pred_counts": [
+      747621,
+      283252,
+      5903,
+      3559,
+      1530,
+      72961,
+      1646,
+      26870,
+      77548
+     ]
+    }
+   }
+  },
+  {
+   "id": "dijon-9",
+   "street": "dijon_9",
+   "city": "Dijon",
+   "number": null,
+   "left": "refl",
+   "right": [
+    "ptv3"
+   ],
+   "unseen": true,
+   "points": 1429484,
+   "models": {
+    "ptv3": {
+     "pred_counts": [
+      1000879,
+      239367,
+      7152,
+      1070,
+      4137,
+      12079,
+      2710,
+      40295,
+      121795
+     ]
+    }
+   }
   }
  ]
 }
