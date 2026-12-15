@@ -5,10 +5,15 @@ const NF = new Intl.NumberFormat("fr-FR");
 const pct = (x, digits = 1) =>
   new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(x);
 const compact = (n) =>
-  n >= 1e6 ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(n / 1e6)} M` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : NF.format(n);
-const CITY = { lille1: "Lille", lille2: "Lille", paris: "Paris" };
+  n >= 1e6 ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(n / 1e6)} M` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : NF.format(n);
 const BLUE_RAMP = ["#f4f8fd", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"];
-const FRAME_MS = 90;
+const SERIES = { ptv3: "#2370cd", pn2: "#a9b6c4" };
+const MODE_LABELS = { ptv3: "Point Transformer V3", pn2: "PointNet++", errors: "Erreurs de PTv3" };
+const LEFT = {
+  truth: ["Vérité terrain", "annotation du jeu de données"],
+  refl: ["Relevé brut", "intensité du retour laser, sans annotation"],
+};
+const FRAME_MS = 135;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const $ = (sel) => document.querySelector(sel);
@@ -37,10 +42,9 @@ function luminance(hex) {
   });
   return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
 }
-// Texte posé sur un aplat : blanc ou quasi-noir, celui qui contraste le plus.
 function inkOn(hex) {
   const l = luminance(hex);
-  return (1.05) / (l + 0.05) >= (l + 0.05) / (luminance("#0b0b0b") + 0.05) ? "#ffffff" : "#0b0b0b";
+  return 1.05 / (l + 0.05) >= (l + 0.05) / (luminance("#0b0b0b") + 0.05) ? "#ffffff" : "#0b0b0b";
 }
 function rampColor(t) {
   const x = Math.min(1, Math.max(0, t)) * (BLUE_RAMP.length - 1);
@@ -79,20 +83,24 @@ function bindTip(node, html) {
   node.addEventListener("blur", () => (tooltip.hidden = true));
 }
 
+const zoneLabel = (b) => (b.unseen ? `${b.city} · ville jamais vue` : `${b.city} · zone ${b.number}`);
+
 /* ── Visionneuse ────────────────────────────────────── */
 function createViewer(demo) {
   const { frames, columns, frame_size: [fw, fh] } = demo;
   const classes = demo.classes;
-  const canvases = { left: $("#canvas-truth"), right: $("#canvas-right") };
+  const canvases = { left: $("#canvas-left"), right: $("#canvas-right") };
+  for (const c of Object.values(canvases)) Object.assign(c, { width: fw, height: fh });
   const ctx = { left: canvases.left.getContext("2d"), right: canvases.right.getContext("2d") };
   const loaders = document.querySelectorAll(".viewer .loading");
   const viewer = $("#viewer");
   const angle = $("#angle");
   const angleValue = $("#angle-value");
   const playButton = $("#play");
+  const modeGroup = $("#right-modes");
   const cache = new Map();
-  const state = { block: 0, mode: "pred", frame: 0, playing: !reduceMotion };
-
+  const loaded = new Map();
+  const state = { block: 0, mode: "ptv3", frame: 0, playing: !reduceMotion };
   angle.max = String(frames - 1);
 
   function atlas(blockId, mode) {
@@ -111,14 +119,9 @@ function createViewer(demo) {
     }
     return cache.get(key);
   }
-  const loaded = new Map();
-  async function ensure(blockId) {
-    const pending = ["truth", "pred", "errors"].map((m) =>
-      atlas(blockId, m).then((img) => loaded.set(`${blockId}-${m}`, img)),
-    );
-    await Promise.all(pending);
+  async function ensure(b) {
+    await Promise.all([b.left, ...b.right].map((m) => atlas(b.id, m).then((img) => loaded.set(`${b.id}-${m}`, img))));
   }
-
   function drawOne(side, mode) {
     const img = loaded.get(`${demo.blocks[state.block].id}-${mode}`);
     if (!img) return false;
@@ -128,13 +131,13 @@ function createViewer(demo) {
     return true;
   }
   function draw() {
-    const ok = drawOne("left", "truth") & drawOne("right", state.mode);
+    const b = demo.blocks[state.block];
+    const ok = drawOne("left", b.left) & drawOne("right", state.mode);
     loaders.forEach((n) => (n.hidden = !!ok));
     viewer.setAttribute("aria-busy", ok ? "false" : "true");
     angle.value = String(state.frame);
     angleValue.textContent = `${Math.round((state.frame * 360) / frames)}°`;
   }
-
   function setFrame(f) {
     state.frame = ((f % frames) + frames) % frames;
     draw();
@@ -144,7 +147,6 @@ function createViewer(demo) {
     playButton.textContent = on ? "Pause" : "Tourner";
     playButton.setAttribute("aria-pressed", String(on));
   }
-
   let last = 0;
   function tick(t) {
     if (state.playing && t - last >= FRAME_MS) {
@@ -153,8 +155,6 @@ function createViewer(demo) {
     }
     requestAnimationFrame(tick);
   }
-
-  // Glisser sur une vue : un tour complet pour un peu plus d'une largeur de vue.
   for (const canvas of Object.values(canvases)) {
     let start = null;
     canvas.addEventListener("pointerdown", (e) => {
@@ -179,29 +179,39 @@ function createViewer(demo) {
   });
   playButton.addEventListener("click", () => setPlaying(!state.playing));
 
-  // Prédiction / erreurs
-  const modeButtons = document.querySelectorAll(".segmented button");
   const errorKey = el("div", { class: "error-key" }, [
     el("span", {}, [el("i", { class: "swatch", style: { background: demo.colors.correct } }), " point juste"]),
-    el("span", {}, [el("i", { class: "swatch", style: { background: demo.colors.wrong } }), " point mal classé"]),
+    el("span", {}, [el("i", { class: "swatch", style: { background: demo.colors.wrong } }), " point mal classé (grossi et dessiné devant)"]),
   ]);
   canvases.right.parentElement.append(errorKey);
   function setMode(mode) {
     state.mode = mode;
-    modeButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+    modeGroup.querySelectorAll("button").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode)));
     errorKey.hidden = mode !== "errors";
     updateLabels();
     draw();
   }
-  modeButtons.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  function buildModes(b) {
+    if (!b.right.includes(state.mode)) state.mode = b.right[0];
+    modeGroup.replaceChildren(
+      ...b.right.map((m) => {
+        const btn = el("button", { type: "button", "data-mode": m, "aria-pressed": "false", text: MODE_LABELS[m] });
+        btn.addEventListener("click", () => setMode(m));
+        return btn;
+      }),
+    );
+    setMode(state.mode);
+  }
 
-  // Onglets des blocs
   const picker = $("#block-picker");
   const tabs = demo.blocks.map((b, i) => {
+    const score = b.unseen
+      ? "sans vérité terrain"
+      : `points justes : PTv3 ${pct(b.models.ptv3.accuracy, 0)}, PointNet++ ${pct(b.models.pn2.accuracy, 0)}`;
     const tab = el("button", { type: "button", role: "tab", class: "block-tab", "aria-controls": "viewer", "aria-selected": "false", tabindex: "-1" }, [
       el("img", { src: `assets/blocks/${b.id}-thumb.webp`, alt: "", width: "320", height: "240", loading: "lazy" }),
-      el("span", { class: "tab-name", text: `${CITY[b.city] || b.city} · bloc ${b.number}` }),
-      el("span", { class: "tab-score", text: `${pct(b.accuracy, 0)} de points justes` }),
+      el("span", { class: "tab-name", text: zoneLabel(b) }),
+      el("span", { class: "tab-score", text: score }),
     ]);
     tab.addEventListener("click", () => selectBlock(i));
     tab.addEventListener("keydown", (e) => {
@@ -216,19 +226,6 @@ function createViewer(demo) {
     return tab;
   });
 
-  function blockLabel(b) {
-    return `${CITY[b.city] || b.city} · bloc ${b.number}`;
-  }
-  function updateLabels() {
-    const b = demo.blocks[state.block];
-    canvases.left.setAttribute("aria-label", `Vérité terrain, ${blockLabel(b)}. ${describe(b.truth_counts, b.points)}`);
-    canvases.right.setAttribute(
-      "aria-label",
-      state.mode === "pred"
-        ? `Prédiction PointNet++, ${blockLabel(b)}. ${describe(b.pred_counts, b.points)}`
-        : `Erreurs, ${blockLabel(b)} : ${pct(1 - b.accuracy)} des points mal classés, en rouge.`,
-    );
-  }
   function describe(counts, total) {
     return counts
       .map((n, i) => [n, i])
@@ -237,23 +234,21 @@ function createViewer(demo) {
       .map(([n, i]) => `${classes[i].name} ${pct(n / total, 0)}`)
       .join(", ");
   }
-
-  function renderInfo(b) {
-    $("#block-title").textContent = `${blockLabel(b)} — ${NF.format(b.points)} points`;
-    $("#block-note").textContent = b.note;
-    const parts = [`${pct(b.accuracy)} de points justes`];
-    if (b.main_error) {
-      const e = b.main_error;
-      parts.push(`erreur la plus fréquente : ${classes[e.truth].name} prédit ${classes[e.pred].name} (${NF.format(e.points)} points)`);
-    }
-    $("#block-stats").textContent = parts.join(" · ");
-    segBar($("#bar-truth"), b.truth_counts, b.points, "réels");
-    segBar($("#bar-pred"), b.pred_counts, b.points, "prédits");
-    const legend = $("#block-legend");
-    legend.replaceChildren(
-      ...classes
-        .filter((c) => b.truth_counts[c.index] > 0 || b.pred_counts[c.index] > 0)
-        .map((c) => el("li", {}, [el("i", { class: "swatch", style: { background: c.color } }), c.name])),
+  function updateLabels() {
+    const b = demo.blocks[state.block];
+    const [title, hint] = LEFT[b.left];
+    $("#left-title").textContent = title;
+    $("#left-hint").textContent = hint;
+    canvases.left.setAttribute(
+      "aria-label",
+      b.left === "truth" ? `Vérité terrain, ${zoneLabel(b)}. ${describe(b.truth_counts, b.points)}` : `Relevé brut, ${zoneLabel(b)}, en niveaux de gris.`,
+    );
+    const m = b.models[state.mode];
+    canvases.right.setAttribute(
+      "aria-label",
+      state.mode === "errors"
+        ? `Erreurs de Point Transformer V3, ${zoneLabel(b)} : ${pct(1 - b.models.ptv3.accuracy)} des points mal classés, en rouge.`
+        : `Prédiction ${MODE_LABELS[state.mode]}, ${zoneLabel(b)}. ${describe(m.pred_counts, b.points)}`,
     );
   }
   function segBar(container, counts, total, word) {
@@ -270,7 +265,25 @@ function createViewer(demo) {
       container.append(part);
     });
   }
-
+  function renderInfo(b) {
+    $("#block-title").textContent = `${zoneLabel(b)} — ${NF.format(b.points)} points`;
+    $("#block-note").textContent = b.unseen
+      ? "Ville absente de l'entraînement, dont les étiquettes ne sont pas publiques : la prédiction ne peut pas être notée ici. " +
+        "Elle montre le modèle hors de Paris et de Lille, sur un relevé fait avec le même véhicule."
+      : b.note;
+    const rows = $("#bars");
+    rows.replaceChildren();
+    const addRow = (label, counts, word) => {
+      const bar = el("div", { class: "seg-bar" });
+      rows.append(el("div", { class: "seg-row" }, [el("span", { class: "seg-label", text: label }), bar]));
+      segBar(bar, counts, b.points, word);
+    };
+    if (!b.unseen) addRow("Vérité", b.truth_counts, "réels");
+    addRow("PTv3", b.models.ptv3.pred_counts, "prédits par PTv3");
+    if (b.models.pn2) addRow("PointNet++", b.models.pn2.pred_counts, "prédits par PointNet++");
+    const shown = classes.filter((c) => Object.values(b.models).some((m) => m.pred_counts[c.index] > 0) || (b.truth_counts || [])[c.index] > 0);
+    $("#block-legend").replaceChildren(...shown.map((c) => el("li", {}, [el("i", { class: "swatch", style: { background: c.color } }), c.name])));
+  }
   async function selectBlock(i) {
     state.block = i;
     tabs.forEach((t, k) => {
@@ -279,150 +292,139 @@ function createViewer(demo) {
     });
     const b = demo.blocks[i];
     renderInfo(b);
-    updateLabels();
-    draw();
+    buildModes(b);
     try {
-      await ensure(b.id);
+      await ensure(b);
     } catch {
-      loaders.forEach((n) => (n.textContent = "Impossible de charger les vues de ce bloc."));
+      loaders.forEach((n) => (n.textContent = "Impossible de charger les vues de cette zone."));
       return;
     }
     if (state.block === i) draw();
-    // Précharge le bloc suivant pendant que l'utilisateur regarde celui-ci.
-    const next = demo.blocks[(i + 1) % demo.blocks.length];
-    ensure(next.id).catch(() => {});
+    ensure(demo.blocks[(i + 1) % demo.blocks.length]).catch(() => {});
   }
 
   setPlaying(state.playing);
-  setMode("pred");
   selectBlock(0);
   requestAnimationFrame(tick);
 }
 
-/* ── Résultats globaux ──────────────────────────────── */
+/* ── Résultats par rue de test ──────────────────────── */
 function renderResults(demo) {
-  const m = demo.metrics;
   const classes = demo.classes;
-  const present = m.per_class.filter((c) => c.support > 0);
-  const name = (i) => classes[i].name;
-  const rowShare = (r, c) => {
-    const row = m.confusion_matrix[r];
-    return row[c] / row.reduce((a, b) => a + b, 0);
-  };
-  const majority = name(m.majority_baseline.class);
-
-  $("#results-lead").textContent =
-    `Modèle ${m.checkpoint} évalué sur les ${m.num_blocks} blocs de test, soit ${NF.format(m.num_points)} points : ` +
-    "chaque point reçoit une prédiction.";
-
-  const tiles = [
-    ["Précision globale", pct(m.overall_accuracy), "part des points bien classés"],
-    [`mIoU (${m.classes_present} classes présentes)`, pct(m.mean_iou), "moyenne de l'IoU par classe : l'indicateur à retenir"],
-    [`Tout prédire « ${majority} »`, pct(m.majority_baseline.accuracy), "précision globale d'un modèle qui ne dirait que la classe majoritaire"],
-  ];
-  $("#tiles").replaceChildren(
-    ...tiles.map(([label, value, note]) =>
-      el("div", { class: "tile" }, [
-        el("div", { class: "tile-label", text: label }),
-        el("div", { class: "tile-value", text: value }),
-        el("div", { class: "tile-note", text: note }),
-      ]),
-    ),
+  const streets = Object.keys(demo.results);
+  const group = $("#street-switch");
+  const buttons = streets.map((s) => {
+    const r = demo.results[s];
+    const btn = el("button", { type: "button", "aria-pressed": "false", text: `${r.city} (${s})` });
+    btn.addEventListener("click", () => show(s));
+    group.append(btn);
+    return btn;
+  });
+  $("#series-legend").replaceChildren(
+    ...Object.entries(SERIES).map(([k, color]) => el("span", {}, [el("i", { class: "swatch square", style: { background: color } }), demo.models[k]])),
   );
 
-  // IoU par classe, une seule série : pas de légende.
-  const chart = $("#iou-chart");
-  const sorted = [...present].sort((a, b) => b.iou - a.iou);
-  for (const c of sorted) {
-    const track = el("div", { class: "iou-track", tabindex: "0", "aria-label": `${c.name} : IoU ${pct(c.iou)}, rappel ${pct(c.recall)}` }, [
-      el("div", { class: "iou-bar", style: { width: `${c.iou * 100}%` } }),
-      el("span", { class: "iou-value", style: { left: `${c.iou * 100}%` }, text: pct(c.iou, 0) }),
-    ]);
-    bindTip(
-      track,
-      () =>
-        `<strong>${escapeHtml(c.name)}</strong><br>IoU ${pct(c.iou)} · rappel ${pct(c.recall)}<br>` +
-        `${NF.format(c.support)} points réels · ${NF.format(c.predicted)} prédits`,
-    );
-    chart.append(
-      el("div", { class: "iou-row" }, [
-        el("div", { class: "iou-name" }, [c.name, el("br"), el("small", { text: `(${compact(c.support)} pts)` })]),
-        track,
-      ]),
-    );
-  }
-  chart.append(
-    el("div", { class: "iou-axis", "aria-hidden": "true" }, [
-      el("span"),
-      el("div", { class: "iou-ticks" }, [0, 25, 50, 75, 100].map((v) => el("span", { style: { left: `${v}%` }, text: `${v} %` }))),
-    ]),
-  );
+  function show(street) {
+    buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(streets[i] === street)));
+    const r = demo.results[street];
+    const p = r.models.ptv3;
+    const q = r.models.pn2;
+    const support = classes.map((c) => p.support[c.name]);
+    const total = support.reduce((a, b) => a + b, 0);
+    const order = classes.map((c) => c.index).sort((a, b) => support[b] - support[a]);
+    const name = (i) => classes[i].name;
 
-  // Matrice de confusion normalisée par ligne, classes triées par nombre de points.
-  const order = [...present].sort((a, b) => b.support - a.support).map((c) => c.index);
-  const table = $("#matrix");
-  table.setAttribute("aria-label", "Matrice de confusion normalisée par ligne (classe réelle en ligne, classe prédite en colonne)");
-  const head = el("tr", {}, [el("th", { class: "corner", scope: "col", text: "réel ↓ / prédit →" })]);
-  order.forEach((j) => head.append(el("th", { scope: "col" }, [el("span", { text: name(j) })])));
-  const body = el("tbody");
-  for (const i of order) {
-    const tr = el("tr", {}, [el("th", { scope: "row", text: name(i) })]);
-    for (const j of order) {
-      const share = rowShare(i, j);
-      const count = m.confusion_matrix[i][j];
-      const bg = count === 0 ? "#f6f6f6" : rampColor(0.08 + 0.92 * share);
-      const td = el("td", { class: i === j ? "diag" : "", style: { background: bg, color: inkOn(bg) } });
-      if (share >= 0.05) td.textContent = pct(share, 0);
-      bindTip(
-        td,
-        () =>
-          `Réel <strong>${escapeHtml(name(i))}</strong> → prédit <strong>${escapeHtml(name(j))}</strong><br>` +
-          `${NF.format(count)} points · ${pct(share)} des points ${escapeHtml(name(i))}`,
-      );
-      tr.append(td);
+    $("#results-lead").textContent =
+      `Rue de ${r.city} (${street}), ${NF.format(p.points)} points, absente de l'entraînement : les deux modèles ont appris sur ` +
+      `${r.train.join(", ")}. Chaque point reçoit une prédiction ; les points « non classés » sont exclus, comme dans le benchmark.`;
+
+    const ground = support[classes.findIndex((c) => c.name === "sol")] / total;
+    const tiles = [
+      ["mIoU, Point Transformer V3", pct(p.mean_iou), "moyenne de l'IoU des 9 classes : l'indicateur à retenir"],
+      ["mIoU, PointNet++ réentraîné", pct(q.mean_iou), "même rue, mêmes données, même évaluation"],
+      ["Précision globale, PTv3", pct(p.overall_accuracy), `le sol fait à lui seul ${pct(ground, 0)} des points`],
+    ];
+    $("#tiles").replaceChildren(
+      ...tiles.map(([label, value, note]) =>
+        el("div", { class: "tile" }, [el("div", { class: "tile-label", text: label }), el("div", { class: "tile-value", text: value }), el("div", { class: "tile-note", text: note })]),
+      ),
+    );
+
+    const chart = $("#iou-chart");
+    chart.replaceChildren();
+    for (const i of order) {
+      const vals = { ptv3: p.iou[name(i)] ?? 0, pn2: q.iou[name(i)] ?? 0 };
+      const track = el("div", { class: "iou-track two", tabindex: "0", "aria-label": `${name(i)} : IoU ${pct(vals.ptv3)} pour PTv3, ${pct(vals.pn2)} pour PointNet++` });
+      Object.entries(vals).forEach(([k, v], j) => {
+        track.append(el("div", { class: `iou-bar s${j}`, style: { width: `${v * 100}%`, background: SERIES[k] } }));
+        track.append(el("span", { class: `iou-value s${j}`, style: { left: `${v * 100}%` }, text: pct(v, 0) }));
+      });
+      bindTip(track, () => `<strong>${escapeHtml(name(i))}</strong><br>PTv3 : IoU ${pct(vals.ptv3)}<br>PointNet++ : IoU ${pct(vals.pn2)}<br>${NF.format(support[i])} points réels`);
+      chart.append(el("div", { class: "iou-row" }, [el("div", { class: "iou-name" }, [name(i), el("br"), el("small", { text: `(${compact(support[i])} pts)` })]), track]));
     }
-    body.append(tr);
+    chart.append(
+      el("div", { class: "iou-axis", "aria-hidden": "true" }, [
+        el("span"),
+        el("div", { class: "iou-ticks" }, [0, 25, 50, 75, 100].map((v) => el("span", { style: { left: `${v}%` }, text: `${v} %` }))),
+      ]),
+    );
+
+    const conf = p.confusion;
+    const rowShare = (a, b) => conf[a][b] / Math.max(1, conf[a].reduce((x, y) => x + y, 0));
+    const table = $("#matrix");
+    table.setAttribute("aria-label", "Matrice de confusion de Point Transformer V3, normalisée par ligne");
+    const head = el("tr", {}, [el("th", { class: "corner", scope: "col", text: "réel ↓ / prédit →" })]);
+    order.forEach((j) => head.append(el("th", { scope: "col" }, [el("span", { text: name(j) })])));
+    const body = el("tbody");
+    for (const i of order) {
+      const tr = el("tr", {}, [el("th", { scope: "row", text: name(i) })]);
+      for (const j of order) {
+        const share = rowShare(i, j);
+        const count = conf[i][j];
+        const bg = count === 0 ? "#f6f6f6" : rampColor(0.08 + 0.92 * share);
+        const td = el("td", { class: i === j ? "diag" : "", style: { background: bg, color: inkOn(bg) } });
+        if (share >= 0.05) td.textContent = pct(share, 0);
+        bindTip(td, () => `Réel <strong>${escapeHtml(name(i))}</strong> → prédit <strong>${escapeHtml(name(j))}</strong><br>${NF.format(count)} points · ${pct(share)} des points ${escapeHtml(name(i))}`);
+        tr.append(td);
+      }
+      body.append(tr);
+    }
+    table.replaceChildren(el("thead", {}, head), body);
+    document.querySelector(".ramp").style.background = `linear-gradient(to right, ${BLUE_RAMP.join(", ")})`;
+
+    $("#class-table").replaceChildren(
+      el("thead", {}, el("tr", {}, ["Classe", "Points réels", "IoU PTv3", "IoU PointNet++"].map((t) => el("th", { scope: "col", text: t })))),
+      el("tbody", {}, order.map((i) => el("tr", {}, [el("td", { text: name(i) }), el("td", { text: NF.format(support[i]) }), el("td", { text: pct(p.iou[name(i)] ?? 0) }), el("td", { text: pct(q.iou[name(i)] ?? 0) })]))),
+    );
+
+    // Lecture : chiffres tirés du rapport de la rue affichée.
+    const weakest = [...order].sort((a, b) => (p.iou[name(a)] ?? 0) - (p.iou[name(b)] ?? 0)).slice(0, 2);
+    const confusedWith = (i) => {
+      const row = conf[i].map((n, j) => (j === i ? -1 : n));
+      const j = row.indexOf(Math.max(...row));
+      return [name(j), rowShare(i, j)];
+    };
+    const weakText = weakest
+      .map((i) => {
+        const [other, share] = confusedWith(i);
+        return `« ${escapeHtml(name(i))} » (IoU ${pct(p.iou[name(i)] ?? 0)}, ${pct(share, 0)} de ses points pris pour « ${escapeHtml(other)} »)`;
+      })
+      .join(" et ");
+    const items = [
+      "<strong>La rue de test n'a jamais été vue.</strong> Les hyperparamètres ont été fixés avant toute évaluation et c'est le modèle de la dernière étape qui est noté : aucune rue de test n'a servi à les régler.",
+      `<strong>Les classes les plus difficiles ici sont</strong> ${weakText}.`,
+      `<strong>La précision globale flatte les modèles.</strong> Le sol fait ${pct(ground, 0)} des points : le reconnaître suffit à afficher une précision élevée. Le mIoU, qui pèse autant un potelet qu'une façade, est l'indicateur à retenir.`,
+      "<strong>Ces chiffres ne se comparent pas au classement officiel du benchmark</strong>, calculé sur trois autres rues (Ajaccio et Dijon) dont les étiquettes ne sont pas publiques.",
+    ];
+    $("#honest-list").replaceChildren(
+      ...items.map((html) => {
+        const li = el("li");
+        li.innerHTML = html;
+        return li;
+      }),
+    );
   }
-  table.replaceChildren(el("thead", {}, head), body);
-  document.querySelector(".ramp").style.background = `linear-gradient(to right, ${BLUE_RAMP.join(", ")})`;
-
-  // Tableau complet (toutes les classes, y compris celles absentes du test).
-  const rows = m.per_class.map((c) =>
-    el("tr", {}, [
-      el("td", { text: c.name }),
-      el("td", { text: NF.format(c.support) }),
-      el("td", { text: NF.format(c.predicted) }),
-      el("td", { text: c.support ? pct(c.iou) : "—" }),
-      el("td", { text: c.support ? pct(c.recall) : "—" }),
-    ]),
-  );
-  $("#class-table").replaceChildren(
-    el("thead", {}, el("tr", {}, ["Classe", "Points réels", "Points prédits", "IoU", "Rappel"].map((t) => el("th", { scope: "col", text: t })))),
-    el("tbody", {}, rows),
-  );
-
-  // Lecture honnête : chiffres calculés à partir du rapport.
-  const byName = Object.fromEntries(classes.map((c) => [c.name, c.index]));
-  const predictedClasses = m.per_class.filter((c) => c.predicted > 0).map((c) => c.name);
-  const items = [
-    `<strong>Le modèle est dominé par la classe majoritaire.</strong> La classe « ${escapeHtml(majority)} » fait ${pct(m.majority_baseline.accuracy)} des points de test : ` +
-      `la prédire partout donnerait déjà ${pct(m.majority_baseline.accuracy)} de précision globale. Les ${pct(m.overall_accuracy)} obtenus ne valent guère mieux ; ` +
-      `le mIoU (${pct(m.mean_iou)}) est l'indicateur à retenir.`,
-    `<strong>Seules ${predictedClasses.length} classes sont prédites au moins une fois</strong> (${predictedClasses.map(escapeHtml).join(", ")}). ` +
-      `${pct(rowShare(byName["bâtiment"], byName["arbre"]))} des points de bâtiment sont classés « arbre », ` +
-      `comme ${pct(rowShare(byName["piéton"], byName["arbre"]), 0)} des points de piéton.`,
-    "<strong>Les blocs de test viennent des mêmes scènes que l'entraînement</strong> : le découpage est aléatoire par blocs, " +
-      "des blocs voisins peuvent se retrouver de part et d'autre. Sur une ville jamais vue, le score serait probablement plus bas.",
-    "<strong>Pistes :</strong> pondérer la perte par l'inverse de la fréquence des classes, ajouter l'intensité et la hauteur absolue " +
-      "aux seules coordonnées XYZ, découper par zones géographiques plutôt que par blocs aléatoires.",
-  ];
-  $("#honest-list").replaceChildren(
-    ...items.map((html) => {
-      const li = el("li");
-      li.innerHTML = html;
-      return li;
-    }),
-  );
+  show(streets[0]);
 }
 
 fetch("assets/demo.json")

@@ -70,7 +70,7 @@ h3 { font-size: 17px; }
 
 /* Choix du bloc */
 .block-picker {
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px;
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px;
 }
 .block-tab {
   display: grid; gap: 6px; padding: 8px; text-align: left;
@@ -176,6 +176,19 @@ h3 { font-size: 17px; }
 .iou-ticks span:first-child { transform: none; }
 .iou-ticks span:last-child { transform: translateX(-100%); }
 
+/* Deux modèles par classe : barre du haut PTv3, barre du bas PointNet++. */
+.iou-track.two { height: 34px; }
+.iou-track.two .iou-bar { top: auto; bottom: auto; height: 13px; }
+.iou-track.two .iou-bar.s0 { top: 3px; }
+.iou-track.two .iou-bar.s1 { top: 18px; }
+.iou-track.two .iou-value { font-size: 12px; transform: none; }
+.iou-track.two .iou-value.s0 { top: 2px; }
+.iou-track.two .iou-value.s1 { top: 17px; color: var(--ink-2); }
+.series-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: -6px 0 14px; font-size: 13px; color: var(--ink); }
+.series-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.swatch.square { border-radius: 2px; }
+.street-switch { margin: 12px 0 4px; }
+
 .matrix-scroll, .table-scroll { overflow-x: auto; }
 .matrix { border-collapse: separate; border-spacing: 2px; font-size: 12px; margin: 0 auto; }
 .matrix th { font-weight: 500; color: var(--ink); }
@@ -222,7 +235,7 @@ h3 { font-size: 17px; }
 .tooltip strong { font-weight: 600; }
 
 @media (max-width: 900px) {
-  .block-picker { grid-template-columns: repeat(5, minmax(120px, 1fr)); overflow-x: auto; padding-bottom: 4px; }
+  .block-picker { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(120px, 1fr); overflow-x: auto; padding-bottom: 4px; }
   .charts, .block-info { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 680px) {

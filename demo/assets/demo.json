@@ -1,21 +1,16 @@
 {
  "source": "scripts/build_demo.py",
- "frames": 36,
+ "frames": 24,
  "columns": 6,
  "frame_size": [
-  640,
-  480
- ],
- "modes": [
-  "truth",
-  "pred",
-  "errors"
+  560,
+  420
  ],
  "classes": [
   {
    "index": 0,
-   "name": "autre",
-   "color": "#8c8c8c"
+   "name": "sol",
+   "color": "#aaa096"
   },
   {
    "index": 1,
@@ -24,18 +19,18 @@
   },
   {
    "index": 2,
-   "name": "panneau de circulation",
+   "name": "poteau, panneau, feu",
    "color": "#e24d8b"
   },
   {
    "index": 3,
-   "name": "panneau publicitaire",
+   "name": "potelet",
    "color": "#f2a600"
   },
   {
    "index": 4,
-   "name": "poubelle fixe",
-   "color": "#8f5a2e"
+   "name": "poubelle",
+   "color": "#6a4ce2"
   },
   {
    "index": 5,
@@ -44,605 +39,962 @@
   },
   {
    "index": 6,
-   "name": "console d'éclairage",
-   "color": "#9887ef"
-  },
-  {
-   "index": 7,
    "name": "piéton",
    "color": "#f47230"
   },
   {
+   "index": 7,
+   "name": "voiture",
+   "color": "#28b4aa"
+  },
+  {
    "index": 8,
-   "name": "vélo garé",
-   "color": "#ee7fac"
-  },
-  {
-   "index": 9,
-   "name": "poubelle mobile",
-   "color": "#6a4ce2"
-  },
-  {
-   "index": 10,
-   "name": "végétation (autre)",
-   "color": "#7bc96f"
-  },
-  {
-   "index": 11,
-   "name": "arbre",
-   "color": "#00b894"
+   "name": "végétation",
+   "color": "#3ca03c"
   }
  ],
  "colors": {
   "correct": "#d4d4d4",
-  "wrong": "#dc3c3d"
+  "wrong": "#dc3c3d",
+  "ignored": "#5a5a5a"
  },
- "metrics": {
-  "checkpoint": "best_pointnet2_final_100epochs.pth",
-  "checkpoint_sha256": "f6f2f7daca6d88341886614c7ed0485c332d8b6a7a0e73a22bc2a72f48980e85",
-  "num_blocks": 181,
-  "num_points": 4628769,
-  "overall_accuracy": 0.7695914399703248,
-  "mean_iou": 0.23248685414476702,
-  "mean_class_accuracy": 0.3029468571009522,
-  "classes_present": 10,
-  "majority_baseline": {
-   "class": 11,
-   "accuracy": 0.7437571414775721
-  },
-  "per_class": [
-   {
-    "index": 0,
-    "name": "autre",
-    "support": 91874,
-    "iou": 0.07633305609463081,
-    "recall": 0.10788688856477349,
-    "predicted": 47890
-   },
-   {
-    "index": 1,
-    "name": "bâtiment",
-    "support": 759028,
-    "iou": 0.0,
-    "recall": 0.0,
-    "predicted": 0
-   },
-   {
-    "index": 2,
-    "name": "panneau de circulation",
-    "support": 0,
-    "iou": null,
-    "recall": null,
-    "predicted": 0
-   },
-   {
-    "index": 3,
-    "name": "panneau publicitaire",
-    "support": 18923,
-    "iou": 0.3164087624380462,
-    "recall": 0.441948951011996,
-    "predicted": 15871
-   },
-   {
-    "index": 4,
-    "name": "poubelle fixe",
-    "support": 4892,
-    "iou": 0.0,
-    "recall": 0.0,
-    "predicted": 0
-   },
-   {
-    "index": 5,
-    "name": "barrière",
-    "support": 14598,
-    "iou": 0.0,
-    "recall": 0.0,
-    "predicted": 0
-   },
-   {
-    "index": 6,
-    "name": "console d'éclairage",
-    "support": 0,
-    "iou": null,
-    "recall": null,
-    "predicted": 0
-   },
-   {
-    "index": 7,
-    "name": "piéton",
-    "support": 127237,
-    "iou": 0.4456072822468337,
-    "recall": 0.5859537713086602,
-    "predicted": 114629
-   },
-   {
-    "index": 8,
-    "name": "vélo garé",
-    "support": 38383,
-    "iou": 0.0,
-    "recall": 0.0,
-    "predicted": 0
-   },
-   {
-    "index": 9,
-    "name": "poubelle mobile",
-    "support": 66885,
-    "iou": 0.7127540368714689,
-    "recall": 0.9034611646856545,
-    "predicted": 78324
-   },
-   {
-    "index": 10,
-    "name": "végétation (autre)",
-    "support": 64269,
-    "iou": 0.0,
-    "recall": 0.0,
-    "predicted": 0
-   },
-   {
-    "index": 11,
-    "name": "arbre",
-    "support": 3442680,
-    "iou": 0.7737654037966903,
-    "recall": 0.9902177954384375,
-    "predicted": 4372055
+ "models": {
+  "ptv3": "Point Transformer V3",
+  "pn2": "PointNet++ réentraîné"
+ },
+ "results": {
+  "Lille2": {
+   "city": "Lille",
+   "train": [
+    "Lille1_1",
+    "Lille1_2",
+    "Paris"
+   ],
+   "models": {
+    "ptv3": {
+     "overall_accuracy": 0.9906033102478586,
+     "mean_iou": 0.9095225551163172,
+     "mean_class_accuracy": 0.9530213644590686,
+     "iou": {
+      "sol": 0.9875,
+      "bâtiment": 0.9948,
+      "poteau, panneau, feu": 0.8669,
+      "potelet": 0.899,
+      "poubelle": 0.8571,
+      "barrière": 0.7663,
+      "piéton": 0.9845,
+      "voiture": 0.9962,
+      "végétation": 0.8335
+     },
+     "support": {
+      "sol": 12042099,
+      "bâtiment": 7193259,
+      "poteau, panneau, feu": 109906,
+      "potelet": 7298,
+      "poubelle": 115885,
+      "barrière": 54818,
+      "piéton": 11233,
+      "voiture": 770451,
+      "végétation": 917631
+     },
+     "confusion": [
+      [
+       12015903,
+       7652,
+       151,
+       149,
+       1003,
+       5868,
+       14,
+       1978,
+       9381
+      ],
+      [
+       11017,
+       7178722,
+       1398,
+       0,
+       2102,
+       0,
+       0,
+       0,
+       20
+      ],
+      [
+       266,
+       1457,
+       101739,
+       0,
+       0,
+       3890,
+       0,
+       0,
+       2554
+      ],
+      [
+       378,
+       0,
+       0,
+       6893,
+       0,
+       0,
+       27,
+       0,
+       0
+      ],
+      [
+       2866,
+       624,
+       12,
+       0,
+       107789,
+       0,
+       0,
+       160,
+       4434
+      ],
+      [
+       1422,
+       226,
+       149,
+       220,
+       0,
+       51773,
+       0,
+       0,
+       1028
+      ],
+      [
+       134,
+       0,
+       0,
+       0,
+       0,
+       0,
+       11099,
+       0,
+       0
+      ],
+      [
+       552,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       769663,
+       236
+      ],
+      [
+       109404,
+       13115,
+       5749,
+       0,
+       6773,
+       2990,
+       0,
+       23,
+       779577
+      ]
+     ],
+     "points": 21402421
+    },
+    "pn2": {
+     "overall_accuracy": 0.9760344406759216,
+     "mean_iou": 0.7254170491445036,
+     "mean_class_accuracy": 0.8016440588236686,
+     "iou": {
+      "sol": 0.9803,
+      "bâtiment": 0.9695,
+      "poteau, panneau, feu": 0.664,
+      "potelet": 0.5713,
+      "poubelle": 0.6035,
+      "barrière": 0.5125,
+      "piéton": 0.6174,
+      "voiture": 0.9573,
+      "végétation": 0.6529
+     },
+     "support": {
+      "sol": 12042099,
+      "bâtiment": 7193259,
+      "poteau, panneau, feu": 109906,
+      "potelet": 7298,
+      "poubelle": 115885,
+      "barrière": 54818,
+      "piéton": 11233,
+      "voiture": 770451,
+      "végétation": 917631
+     },
+     "confusion": [
+      [
+       11997588,
+       19191,
+       4,
+       1,
+       2779,
+       8797,
+       7,
+       989,
+       12743
+      ],
+      [
+       15772,
+       7046023,
+       238,
+       2,
+       409,
+       4887,
+       28,
+       209,
+       125691
+      ],
+      [
+       2682,
+       10930,
+       85805,
+       145,
+       5,
+       2979,
+       0,
+       26,
+       7334
+      ],
+      [
+       2539,
+       3,
+       216,
+       4305,
+       7,
+       198,
+       9,
+       8,
+       13
+      ],
+      [
+       14994,
+       15796,
+       308,
+       0,
+       77471,
+       3612,
+       107,
+       883,
+       2714
+      ],
+      [
+       3048,
+       1579,
+       1199,
+       11,
+       667,
+       44965,
+       114,
+       27,
+       3208
+      ],
+      [
+       1203,
+       62,
+       956,
+       1,
+       211,
+       16,
+       7238,
+       1097,
+       449
+      ],
+      [
+       11346,
+       390,
+       0,
+       49,
+       0,
+       1196,
+       0,
+       741923,
+       15547
+      ],
+      [
+       144659,
+       26695,
+       16392,
+       28,
+       8405,
+       11233,
+       226,
+       1342,
+       708651
+      ]
+     ],
+     "points": 21402421
+    }
    }
-  ],
-  "confusion_matrix": [
-   [
-    9912,
-    0,
-    0,
-    1519,
-    0,
-    0,
-    0,
-    8212,
-    0,
-    7175,
-    0,
-    65056
+  },
+  "Paris": {
+   "city": "Paris",
+   "train": [
+    "Lille1_1",
+    "Lille1_2",
+    "Lille2"
    ],
-   [
-    1162,
-    0,
-    0,
-    1630,
-    0,
-    0,
-    0,
-    2302,
-    0,
-    165,
-    0,
-    753769
-   ],
-   [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   [
-    2751,
-    0,
-    0,
-    8363,
-    0,
-    0,
-    0,
-    373,
-    0,
-    0,
-    0,
-    7436
-   ],
-   [
-    2,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    4850,
-    0,
-    40
-   ],
-   [
-    2838,
-    0,
-    0,
-    1332,
-    0,
-    0,
-    0,
-    7711,
-    0,
-    2,
-    0,
-    2715
-   ],
-   [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
-   [
-    2293,
-    0,
-    0,
-    345,
-    0,
-    0,
-    0,
-    74555,
-    0,
-    396,
-    0,
-    49648
-   ],
-   [
-    8908,
-    0,
-    0,
-    83,
-    0,
-    0,
-    0,
-    3464,
-    0,
-    374,
-    0,
-    25554
-   ],
-   [
-    4028,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    297,
-    0,
-    60428,
-    0,
-    2132
-   ],
-   [
-    2196,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    5336,
-    0,
-    35,
-    0,
-    56702
-   ],
-   [
-    13800,
-    0,
-    0,
-    2599,
-    0,
-    0,
-    0,
-    12379,
-    0,
-    4899,
-    0,
-    3409003
-   ]
-  ]
+   "models": {
+    "ptv3": {
+     "overall_accuracy": 0.989795513104474,
+     "mean_iou": 0.9124097140819187,
+     "mean_class_accuracy": 0.9278699616131567,
+     "iou": {
+      "sol": 0.993,
+      "bâtiment": 0.9859,
+      "poteau, panneau, feu": 0.9204,
+      "potelet": 0.9454,
+      "poubelle": 0.5488,
+      "barrière": 0.9183,
+      "piéton": 0.9479,
+      "voiture": 0.993,
+      "végétation": 0.9591
+     },
+     "support": {
+      "sol": 18106481,
+      "bâtiment": 8948787,
+      "poteau, panneau, feu": 193167,
+      "potelet": 24327,
+      "poubelle": 28113,
+      "barrière": 2389916,
+      "piéton": 137281,
+      "voiture": 1298547,
+      "végétation": 6213720
+     },
+     "confusion": [
+      [
+       18069740,
+       8510,
+       220,
+       598,
+       62,
+       7645,
+       233,
+       1088,
+       18385
+      ],
+      [
+       6538,
+       8867408,
+       0,
+       0,
+       0,
+       434,
+       0,
+       0,
+       74407
+      ],
+      [
+       488,
+       1021,
+       185712,
+       1,
+       0,
+       620,
+       19,
+       0,
+       5306
+      ],
+      [
+       383,
+       34,
+       0,
+       23572,
+       41,
+       0,
+       294,
+       0,
+       3
+      ],
+      [
+       1388,
+       87,
+       33,
+       0,
+       15557,
+       6662,
+       0,
+       4302,
+       84
+      ],
+      [
+       57812,
+       14154,
+       0,
+       6,
+       2,
+       2253691,
+       40,
+       16,
+       64195
+      ],
+      [
+       1789,
+       1220,
+       305,
+       0,
+       129,
+       220,
+       130678,
+       2552,
+       388
+      ],
+      [
+       1164,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1297383,
+       0
+      ],
+      [
+       20767,
+       20618,
+       8056,
+       2,
+       0,
+       48718,
+       0,
+       0,
+       6115559
+      ]
+     ],
+     "points": 38332543
+    },
+    "pn2": {
+     "overall_accuracy": 0.9489371534629077,
+     "mean_iou": 0.5810993996696155,
+     "mean_class_accuracy": 0.6229281062161596,
+     "iou": {
+      "sol": 0.9753,
+      "bâtiment": 0.9374,
+      "poteau, panneau, feu": 0.485,
+      "potelet": 0.3858,
+      "poubelle": 0.1134,
+      "barrière": 0.4824,
+      "piéton": 0.075,
+      "voiture": 0.9254,
+      "végétation": 0.8501
+     },
+     "support": {
+      "sol": 18106481,
+      "bâtiment": 8948787,
+      "poteau, panneau, feu": 193167,
+      "potelet": 24327,
+      "poubelle": 28113,
+      "barrière": 2389916,
+      "piéton": 137281,
+      "voiture": 1298547,
+      "végétation": 6213720
+     },
+     "confusion": [
+      [
+       17991824,
+       23294,
+       0,
+       0,
+       0,
+       11219,
+       0,
+       1321,
+       78823
+      ],
+      [
+       43268,
+       8764457,
+       11,
+       0,
+       1,
+       11254,
+       0,
+       89,
+       129707
+      ],
+      [
+       8014,
+       2812,
+       113320,
+       12,
+       83,
+       5973,
+       0,
+       296,
+       62657
+      ],
+      [
+       8712,
+       60,
+       3050,
+       9428,
+       309,
+       1045,
+       7,
+       231,
+       1485
+      ],
+      [
+       6000,
+       163,
+       820,
+       2,
+       4368,
+       8336,
+       0,
+       4868,
+       3556
+      ],
+      [
+       167172,
+       353268,
+       447,
+       90,
+       871,
+       1212340,
+       0,
+       743,
+       654985
+      ],
+      [
+       23433,
+       5040,
+       1158,
+       3,
+       8935,
+       46713,
+       10302,
+       10131,
+       31566
+      ],
+      [
+       62647,
+       1520,
+       9,
+       0,
+       11,
+       6194,
+       0,
+       1218303,
+       9863
+      ],
+      [
+       21402,
+       14936,
+       34998,
+       3,
+       186,
+       32681,
+       2,
+       219,
+       6109293
+      ]
+     ],
+     "points": 38332543
+    }
+   }
+  }
  },
  "blocks": [
   {
-   "id": "lille1_block_312",
-   "city": "lille1",
-   "number": 312,
-   "note": "Un arbre et un panneau publicitaire : l'arbre est entièrement juste, mais 3 503 des 3 778 points du panneau sont pris pour un arbre.",
-   "points": 21337,
-   "ignored": 0,
-   "correct": 17834,
-   "accuracy": 0.8358250925622158,
+   "id": "lille2-1",
+   "street": "Lille2",
+   "city": "Lille",
+   "number": 1,
+   "left": "truth",
+   "right": [
+    "ptv3",
+    "pn2",
+    "errors"
+   ],
+   "note": "Point Transformer V3 : 98,1 % de points justes ; PointNet++ réentraîné : 96,1 % de points justes ; erreur la plus fréquente de PTv3 : 29 364 points de « végétation » classés en « sol ».",
+   "points": 2929603,
+   "ignored": 53310,
    "truth_counts": [
+    1375166,
+    1202260,
+    10516,
+    1054,
+    37910,
     0,
-    0,
-    0,
-    3778,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    17559
+    6656,
+    127115,
+    115616
    ],
-   "pred_counts": [
-    0,
-    0,
-    0,
-    275,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    21062
-   ],
-   "correct_counts": [
-    0,
-    0,
-    0,
-    275,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    17559
-   ],
-   "main_error": {
-    "truth": 3,
-    "pred": 11,
-    "points": 3503
+   "models": {
+    "ptv3": {
+     "accuracy": 0.9808590432198667,
+     "pred_counts": [
+      1402301,
+      1215161,
+      12375,
+      1025,
+      40162,
+      0,
+      9951,
+      172245,
+      76383
+     ],
+     "main_error": {
+      "truth": 8,
+      "pred": 0,
+      "points": 29364
+     }
+    },
+    "pn2": {
+     "accuracy": 0.9605812064348104,
+     "pred_counts": [
+      1423346,
+      1239767,
+      12132,
+      458,
+      32348,
+      1334,
+      5666,
+      155092,
+      59460
+     ],
+     "main_error": {
+      "truth": 8,
+      "pred": 0,
+      "points": 41053
+     }
+    }
    }
   },
   {
-   "id": "lille1_block_11",
-   "city": "lille1",
-   "number": 11,
-   "note": "Piétons et poubelles mobiles : 86 % des points de piéton sont retrouvés, 46 % de ceux de poubelle mobile.",
-   "points": 9353,
-   "ignored": 0,
-   "correct": 6443,
-   "accuracy": 0.6888698813215012,
+   "id": "lille2-2",
+   "street": "Lille2",
+   "city": "Lille",
+   "number": 2,
+   "left": "truth",
+   "right": [
+    "ptv3",
+    "pn2",
+    "errors"
+   ],
+   "note": "Point Transformer V3 : 99,7 % de points justes ; PointNet++ réentraîné : 99,0 % de points justes ; erreur la plus fréquente de PTv3 : 1 166 points de « végétation » classés en « sol ».",
+   "points": 820215,
+   "ignored": 11511,
    "truth_counts": [
-    52,
+    662231,
     0,
+    7788,
+    395,
+    1311,
+    6176,
     0,
-    0,
-    0,
-    0,
-    0,
-    5477,
-    0,
-    3824,
-    0,
-    0
+    7944,
+    122859
    ],
-   "pred_counts": [
-    1246,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    4686,
-    0,
-    1763,
-    0,
-    1658
-   ],
-   "correct_counts": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    4686,
-    0,
-    1757,
-    0,
-    0
-   ],
-   "main_error": {
-    "truth": 9,
-    "pred": 0,
-    "points": 1246
+   "models": {
+    "ptv3": {
+     "accuracy": 0.9968344412788858,
+     "pred_counts": [
+      664547,
+      0,
+      9626,
+      378,
+      1923,
+      7249,
+      22,
+      7920,
+      128550
+     ],
+     "main_error": {
+      "truth": 8,
+      "pred": 0,
+      "points": 1166
+     }
+    },
+    "pn2": {
+     "accuracy": 0.9899753185343463,
+     "pred_counts": [
+      668095,
+      51,
+      5964,
+      28,
+      4037,
+      7590,
+      10,
+      7920,
+      126520
+     ],
+     "main_error": {
+      "truth": 2,
+      "pred": 8,
+      "points": 2391
+     }
+    }
    }
   },
   {
-   "id": "lille1_block_277",
-   "city": "lille1",
-   "number": 277,
-   "note": "Des arbres et quelques piétons : tout est prédit « arbre ». Les 94 % de points justes ne viennent que de la classe majoritaire.",
-   "points": 41663,
-   "ignored": 0,
-   "correct": 39027,
-   "accuracy": 0.9367304322780404,
+   "id": "lille2-3",
+   "street": "Lille2",
+   "city": "Lille",
+   "number": 3,
+   "left": "truth",
+   "right": [
+    "ptv3",
+    "pn2",
+    "errors"
+   ],
+   "note": "Point Transformer V3 : 99,5 % de points justes ; PointNet++ réentraîné : 98,8 % de points justes ; erreur la plus fréquente de PTv3 : 3 144 points de « végétation » classés en « sol ».",
+   "points": 1133434,
+   "ignored": 3036,
    "truth_counts": [
+    584320,
+    440264,
+    1339,
+    435,
+    3870,
     0,
     0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    2636,
-    0,
-    0,
-    0,
-    39027
+    90174,
+    9996
    ],
-   "pred_counts": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    41663
-   ],
-   "correct_counts": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    39027
-   ],
-   "main_error": {
-    "truth": 7,
-    "pred": 11,
-    "points": 2636
+   "models": {
+    "ptv3": {
+     "accuracy": 0.9954945072443511,
+     "pred_counts": [
+      588301,
+      441903,
+      1631,
+      399,
+      3665,
+      0,
+      0,
+      90479,
+      7056
+     ],
+     "main_error": {
+      "truth": 8,
+      "pred": 0,
+      "points": 3144
+     }
+    },
+    "pn2": {
+     "accuracy": 0.987653905969402,
+     "pred_counts": [
+      591623,
+      443204,
+      320,
+      253,
+      1053,
+      2019,
+      1,
+      89083,
+      5878
+     ],
+     "main_error": {
+      "truth": 8,
+      "pred": 0,
+      "points": 4264
+     }
+    }
    }
   },
   {
-   "id": "paris_block_59",
-   "city": "paris",
-   "number": 59,
-   "note": "Surtout des piétons (12 887 points) : 102 seulement sont reconnus, le reste devient « arbre ».",
-   "points": 20552,
-   "ignored": 0,
-   "correct": 3584,
-   "accuracy": 0.17438692098092642,
+   "id": "paris-1",
+   "street": "Paris",
+   "city": "Paris",
+   "number": 1,
+   "left": "truth",
+   "right": [
+    "ptv3",
+    "pn2",
+    "errors"
+   ],
+   "note": "Point Transformer V3 : 98,9 % de points justes ; PointNet++ réentraîné : 93,9 % de points justes ; erreur la plus fréquente de PTv3 : 13 933 points de « barrière » classés en « sol ».",
+   "points": 2639137,
+   "ignored": 36345,
    "truth_counts": [
-    4183,
+    1633073,
     0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    12887,
-    0,
-    0,
-    0,
-    3482
+    30360,
+    2080,
+    1947,
+    229528,
+    8639,
+    146030,
+    551135
    ],
-   "pred_counts": [
-    11,
-    0,
-    0,
-    82,
-    0,
-    0,
-    0,
-    166,
-    0,
-    0,
-    0,
-    20293
-   ],
-   "correct_counts": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    102,
-    0,
-    0,
-    0,
-    3482
-   ],
-   "main_error": {
-    "truth": 7,
-    "pred": 11,
-    "points": 12706
+   "models": {
+    "ptv3": {
+     "accuracy": 0.9890778825200016,
+     "pred_counts": [
+      1650646,
+      0,
+      30044,
+      2132,
+      1892,
+      248515,
+      15719,
+      147206,
+      542983
+     ],
+     "main_error": {
+      "truth": 5,
+      "pred": 0,
+      "points": 13933
+     }
+    },
+    "pn2": {
+     "accuracy": 0.9388007186129357,
+     "pred_counts": [
+      1698039,
+      903,
+      21314,
+      1524,
+      2573,
+      156877,
+      7,
+      132615,
+      625285
+     ],
+     "main_error": {
+      "truth": 5,
+      "pred": 8,
+      "points": 58102
+     }
+    }
    }
   },
   {
-   "id": "lille1_block_63",
-   "city": "lille1",
-   "number": 63,
-   "note": "Une façade de bâtiment : chaque point est prédit « arbre ».",
-   "points": 40524,
-   "ignored": 0,
-   "correct": 0,
-   "accuracy": 0.0,
+   "id": "paris-2",
+   "street": "Paris",
+   "city": "Paris",
+   "number": 2,
+   "left": "truth",
+   "right": [
+    "ptv3",
+    "pn2",
+    "errors"
+   ],
+   "note": "Point Transformer V3 : 97,8 % de points justes ; PointNet++ réentraîné : 91,3 % de points justes ; erreur la plus fréquente de PTv3 : 20 500 points de « végétation » classés en « bâtiment ».",
+   "points": 2824554,
+   "ignored": 58613,
    "truth_counts": [
-    1466,
-    39058,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    1415859,
+    221113,
+    28804,
+    2884,
+    7683,
+    272427,
+    24924,
+    24817,
+    767430
    ],
-   "pred_counts": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    40524
+   "models": {
+    "ptv3": {
+     "accuracy": 0.9777695908914904,
+     "pred_counts": [
+      1437111,
+      284466,
+      29190,
+      2640,
+      6146,
+      285098,
+      26587,
+      24796,
+      728520
+     ],
+     "main_error": {
+      "truth": 8,
+      "pred": 1,
+      "points": 20500
+     }
+    },
+    "pn2": {
+     "accuracy": 0.9125971956740943,
+     "pred_counts": [
+      1459817,
+      237721,
+      7694,
+      1044,
+      470,
+      159881,
+      8,
+      17649,
+      940270
+     ],
+     "main_error": {
+      "truth": 5,
+      "pred": 8,
+      "points": 121573
+     }
+    }
+   }
+  },
+  {
+   "id": "paris-3",
+   "street": "Paris",
+   "city": "Paris",
+   "number": 3,
+   "left": "truth",
+   "right": [
+    "ptv3",
+    "pn2",
+    "errors"
    ],
-   "correct_counts": [
+   "note": "Point Transformer V3 : 98,7 % de points justes ; PointNet++ réentraîné : 95,5 % de points justes ; erreur la plus fréquente de PTv3 : 4 302 points de « poubelle » classés en « voiture ».",
+   "points": 585187,
+   "ignored": 7004,
+   "truth_counts": [
+    316210,
     0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    3864,
+    1225,
+    4993,
+    70581,
+    986,
+    52347,
+    127977
    ],
-   "main_error": {
-    "truth": 1,
-    "pred": 11,
-    "points": 39058
+   "models": {
+    "ptv3": {
+     "accuracy": 0.9871563155609903,
+     "pred_counts": [
+      319363,
+      34,
+      4202,
+      1234,
+      616,
+      73881,
+      995,
+      57005,
+      127857
+     ],
+     "main_error": {
+      "truth": 4,
+      "pred": 7,
+      "points": 4302
+     }
+    },
+    "pn2": {
+     "accuracy": 0.9550782364753028,
+     "pred_counts": [
+      322733,
+      8984,
+      4705,
+      31,
+      16,
+      60200,
+      0,
+      55358,
+      133160
+     ],
+     "main_error": {
+      "truth": 5,
+      "pred": 1,
+      "points": 8471
+     }
+    }
    }
   }
  ]

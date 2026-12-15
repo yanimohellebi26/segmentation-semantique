@@ -148,33 +148,51 @@ try {
   await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await page.send("Page.navigate", { url });
 
-  check("cinq onglets de blocs", await waitFor("document.querySelectorAll('.block-tab').length === 5"));
-  check("vues du premier bloc chargées", await waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'"));
-  const first = await evaluate(PIXELS("canvas-truth"));
-  check("vue vérité terrain dessinée", first.ink > 0.01, `${(first.ink * 100).toFixed(1)} % de pixels non blancs`);
-  check("titre du bloc 312", (await evaluate("document.getElementById('block-title').textContent")).includes("bloc 312"));
+  // Les valeurs attendues sont relues dans demo.json : le script vaut pour toute régénération de la démo.
+  const demo = JSON.parse(await (await fetch(new URL("assets/demo.json", url.endsWith("/") ? url : url + "/"))).text());
+  const pct = (x) => new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x);
+  const streets = Object.keys(demo.results);
+  const n = demo.classes.length;
 
-  await evaluate("document.querySelectorAll('.block-tab')[4].click()");
-  await waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'");
-  const stats = await evaluate("document.getElementById('block-stats').textContent");
-  check("bloc 63 : 0 % de points justes", stats.includes("0,0 %") && stats.includes("bâtiment prédit arbre"), stats);
+  check(`${demo.blocks.length} onglets de zones`, await waitFor(`document.querySelectorAll('.block-tab').length === ${demo.blocks.length}`));
+  check("vues de la première zone chargées", await waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'"));
+  const first = await evaluate(PIXELS("canvas-left"));
+  check("vue de gauche dessinée", first.ink > 0.01, `${(first.ink * 100).toFixed(1)} % de pixels non blancs`);
+  const b0 = demo.blocks[0];
+  check("titre de la première zone", (await evaluate("document.getElementById('block-title').textContent")).startsWith(b0.city));
+  check("un bouton par vue de droite", (await evaluate("document.querySelectorAll('#right-modes button').length")) === b0.right.length);
 
   await evaluate("document.querySelector('[data-mode=errors]').click()");
   await sleep(200);
   const red = await evaluate(PIXELS("canvas-right"));
-  check("mode erreurs : points rouges", red.red > 0.005, `${(red.red * 100).toFixed(1)} % de pixels rouges`);
+  check("mode erreurs : points rouges", red.red > 0.002, `${(red.red * 100).toFixed(1)} % de pixels rouges`);
   check("légende des erreurs visible", await evaluate("!document.querySelector('.error-key').hidden"));
+  await evaluate("document.querySelector('[data-mode=pn2]').click()");
+  await sleep(200);
+  check("vue PointNet++ dessinée", (await evaluate(PIXELS("canvas-right"))).ink > 0.01);
 
-  await evaluate("const a = document.getElementById('angle'); a.value = '18'; a.dispatchEvent(new Event('input'))");
+  await evaluate(`const a = document.getElementById('angle'); a.value = '${demo.frames / 2}'; a.dispatchEvent(new Event('input'))`);
   check("curseur d'angle → 180°", (await evaluate("document.getElementById('angle-value').textContent")) === "180°");
 
-  const tiles = await evaluate("[...document.querySelectorAll('.tile-value')].map(n => n.textContent)");
-  check("tuiles de métriques", JSON.stringify(tiles) === JSON.stringify(["77,0 %", "23,2 %", "74,4 %"]), tiles.join(" | "));
-  check("IoU : 10 classes", (await evaluate("document.querySelectorAll('.iou-track').length")) === 10);
-  check("matrice 10 × 10", (await evaluate("document.querySelectorAll('#matrix tbody td').length")) === 100);
-  const honest = await evaluate("document.getElementById('honest-list').textContent");
-  check("lecture honnête : bâtiment → arbre 99,3 %", honest.includes("99,3 % des points de bâtiment"));
-  check("tableau des 12 classes", (await evaluate("document.querySelectorAll('#class-table tbody tr').length")) === 12);
+  const unseen = demo.blocks.findIndex((b) => b.unseen);
+  if (unseen >= 0) {
+    await evaluate(`document.querySelectorAll('.block-tab')[${unseen}].click()`);
+    await waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'");
+    check("ville jamais vue : relevé brut à gauche", (await evaluate("document.getElementById('left-title').textContent")) === "Relevé brut");
+    check("ville jamais vue : une seule vue à droite", (await evaluate("document.querySelectorAll('#right-modes button').length")) === 1);
+  }
+
+  for (const [k, street] of streets.entries()) {
+    await evaluate(`document.querySelectorAll('#street-switch button')[${k}].click()`);
+    const r = demo.results[street].models;
+    const tiles = await evaluate("[...document.querySelectorAll('.tile-value')].map(n => n.textContent)");
+    const want = [pct(r.ptv3.mean_iou), pct(r.pn2.mean_iou), pct(r.ptv3.overall_accuracy)];
+    check(`tuiles de ${street}`, JSON.stringify(tiles) === JSON.stringify(want), `${tiles.join(" | ")} (attendu ${want.join(" | ")})`);
+  }
+  check(`IoU : ${n} classes`, (await evaluate("document.querySelectorAll('.iou-track').length")) === n);
+  check(`matrice ${n} × ${n}`, (await evaluate("document.querySelectorAll('#matrix tbody td').length")) === n * n);
+  check(`tableau des ${n} classes`, (await evaluate("document.querySelectorAll('#class-table tbody tr').length")) === n);
+  check("lecture honnête : 4 points", (await evaluate("document.querySelectorAll('#honest-list li').length")) === 4);
   await shot("demo-desktop.png");
 
   await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });

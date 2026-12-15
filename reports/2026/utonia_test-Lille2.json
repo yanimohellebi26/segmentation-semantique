@@ -1,0 +1,160 @@
+{
+ "checkpoint": "runs/utonia_test-Lille2/last.pth",
+ "step": 8000,
+ "train": [
+  "Lille1_1",
+  "Lille1_2",
+  "Paris"
+ ],
+ "backbone": "utonia",
+ "pretrained": true,
+ "feat": "geom",
+ "max_points": 100000,
+ "rotations": 1,
+ "classes": [
+  "sol",
+  "bâtiment",
+  "poteau, panneau, feu",
+  "potelet",
+  "poubelle",
+  "barrière",
+  "piéton",
+  "voiture",
+  "végétation"
+ ],
+ "clouds": {
+  "Lille2": {
+   "voxels": 7164474,
+   "crops": 356,
+   "points": 21402421,
+   "seconds": 34.9,
+   "overall_accuracy": 0.9906033102478586,
+   "mean_iou": 0.9095225551163172,
+   "mean_class_accuracy": 0.9530213644590686,
+   "classes_present": 9,
+   "iou": {
+    "sol": 0.9875,
+    "bâtiment": 0.9948,
+    "poteau, panneau, feu": 0.8669,
+    "potelet": 0.899,
+    "poubelle": 0.8571,
+    "barrière": 0.7663,
+    "piéton": 0.9845,
+    "voiture": 0.9962,
+    "végétation": 0.8335
+   },
+   "support": {
+    "sol": 12042099,
+    "bâtiment": 7193259,
+    "poteau, panneau, feu": 109906,
+    "potelet": 7298,
+    "poubelle": 115885,
+    "barrière": 54818,
+    "piéton": 11233,
+    "voiture": 770451,
+    "végétation": 917631
+   },
+   "confusion": [
+    [
+     12015903,
+     7652,
+     151,
+     149,
+     1003,
+     5868,
+     14,
+     1978,
+     9381
+    ],
+    [
+     11017,
+     7178722,
+     1398,
+     0,
+     2102,
+     0,
+     0,
+     0,
+     20
+    ],
+    [
+     266,
+     1457,
+     101739,
+     0,
+     0,
+     3890,
+     0,
+     0,
+     2554
+    ],
+    [
+     378,
+     0,
+     0,
+     6893,
+     0,
+     0,
+     27,
+     0,
+     0
+    ],
+    [
+     2866,
+     624,
+     12,
+     0,
+     107789,
+     0,
+     0,
+     160,
+     4434
+    ],
+    [
+     1422,
+     226,
+     149,
+     220,
+     0,
+     51773,
+     0,
+     0,
+     1028
+    ],
+    [
+     134,
+     0,
+     0,
+     0,
+     0,
+     0,
+     11099,
+     0,
+     0
+    ],
+    [
+     552,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     769663,
+     236
+    ],
+    [
+     109404,
+     13115,
+     5749,
+     0,
+     6773,
+     2990,
+     0,
+     23,
+     779577
+    ]
+   ]
+  }
+ }
+}
