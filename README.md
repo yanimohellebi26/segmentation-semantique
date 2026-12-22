@@ -138,6 +138,8 @@ Les classes « panneau de circulation » et « console d'éclairage » n'ont auc
 
 ### Utilisation
 
+> **Les poids PointNet++ de 2025 ne sont pas distribués** : ils ont été appris sur Paris-Lille-3D, dont la licence est CC BY-NC-ND 3.0. Les commandes d'inférence et d'évaluation de cette section ne sont donc pas exécutables depuis un clone neuf ; elles documentent la façon dont les résultats ci-dessus ont été obtenus. Pour entraîner et évaluer les modèles de 2026 à partir des données du benchmark, suivez la section [Reproduire](#reproduire).
+
 #### Installation
 
 ```bash
@@ -148,7 +150,7 @@ pip install -r requirements.txt
 
 #### Poids du modèle
 
-Les poids ne sont pas versionnés dans git (11,8 Mo). Placez le checkpoint dans `models/` :
+Le checkpoint évalué (11,8 Mo, non distribué) est attendu dans `models/` ; son empreinte identifie le fichier qui a produit les chiffres ci-dessus :
 
 | Fichier | Architecture | SHA-256 |
 |---|---|---|
