@@ -6,14 +6,12 @@ const pct = (x, digits = 1) =>
   new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(x);
 const compact = (n) =>
   n >= 1e6 ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(n / 1e6)} M` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : NF.format(n);
-const BLUE_RAMP = ["#f4f8fd", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"];
-const SERIES = { ptv3: "#2370cd", pn2: "#a9b6c4" };
-const MODE_LABELS = { ptv3: "Point Transformer V3", pn2: "PointNet++", errors: "Erreurs de PTv3" };
-const LEFT = {
-  truth: ["Vérité terrain", "annotation du jeu de données"],
-  refl: ["Relevé brut", "intensité du retour laser, sans annotation"],
-};
-const FRAME_MS = 135;
+// Encre du plan : les couleurs vives sont réservées aux classes.
+const INK_RAMP = ["#edf3f8", "#cfdbe5", "#a9bccb", "#7f98ac", "#59768d", "#3d5b74", "#29475f", "#14283a"];
+const SERIES = { ptv3: "#29475f", pn2: "#a3b5c4" };
+const MODE_LABELS = { ptv3: "Point Transformer V3", pn2: "PointNet++", errors: "Erreurs du modèle" };
+const LEFT = { truth: "Vérité terrain", refl: "Relevé brut" };
+const FRAME_MS = 170;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const $ = (sel) => document.querySelector(sel);
@@ -47,10 +45,10 @@ function inkOn(hex) {
   return 1.05 / (l + 0.05) >= (l + 0.05) / (luminance("#0b0b0b") + 0.05) ? "#ffffff" : "#0b0b0b";
 }
 function rampColor(t) {
-  const x = Math.min(1, Math.max(0, t)) * (BLUE_RAMP.length - 1);
-  const i = Math.min(BLUE_RAMP.length - 2, Math.floor(x));
-  const a = hexToRgb(BLUE_RAMP[i]);
-  const b = hexToRgb(BLUE_RAMP[i + 1]);
+  const x = Math.min(1, Math.max(0, t)) * (INK_RAMP.length - 1);
+  const i = Math.min(INK_RAMP.length - 2, Math.floor(x));
+  const a = hexToRgb(INK_RAMP[i]);
+  const b = hexToRgb(INK_RAMP[i + 1]);
   const f = x - i;
   return "#" + a.map((v, k) => Math.round(v + (b[k] - v) * f).toString(16).padStart(2, "0")).join("");
 }
@@ -83,7 +81,7 @@ function bindTip(node, html) {
   node.addEventListener("blur", () => (tooltip.hidden = true));
 }
 
-const zoneLabel = (b) => `${b.city} · zone ${b.number}`;
+const zoneLabel = (b) => `${b.city}, zone ${b.number}`;
 
 /* ── Visionneuse ────────────────────────────────────── */
 function createViewer(demo) {
@@ -92,17 +90,20 @@ function createViewer(demo) {
   const canvases = { left: $("#canvas-left"), right: $("#canvas-right") };
   for (const c of Object.values(canvases)) Object.assign(c, { width: fw, height: fh });
   const ctx = { left: canvases.left.getContext("2d"), right: canvases.right.getContext("2d") };
-  const loaders = document.querySelectorAll(".viewer .loading");
   const viewer = $("#viewer");
+  const frame = $("#frame");
+  const handle = $("#handle");
+  const loading = $("#loading");
   const angle = $("#angle");
   const angleValue = $("#angle-value");
   const playButton = $("#play");
   const modeGroup = $("#right-modes");
   const cache = new Map();
   const loaded = new Map();
-  const state = { block: 0, mode: "ptv3", frame: 0, playing: !reduceMotion };
+  const state = { block: 0, mode: "ptv3", frame: 0, playing: !reduceMotion, visible: true };
   angle.max = String(frames - 1);
 
+  /* Planches de vues, chargées une par une et gardées en mémoire */
   function atlas(blockId, mode) {
     const key = `${blockId}-${mode}`;
     if (!cache.has(key)) {
@@ -111,33 +112,53 @@ function createViewer(demo) {
         new Promise((resolve, reject) => {
           const img = new Image();
           img.decoding = "async";
-          img.onload = () => resolve(img);
-          img.onerror = reject;
+          img.onload = () => {
+            loaded.set(key, img);
+            resolve(img);
+          };
+          img.onerror = () => {
+            cache.delete(key); // un nouveau clic réessaie
+            reject(new Error(key));
+          };
           img.src = `assets/blocks/${key}.webp`;
         }),
       );
     }
     return cache.get(key);
   }
-  async function ensure(b) {
-    await Promise.all([b.left, ...b.right].map((m) => atlas(b.id, m).then((img) => loaded.set(`${b.id}-${m}`, img))));
-  }
+  const ensure = (b, mode) => Promise.all([atlas(b.id, b.left), atlas(b.id, mode)]);
+
   function drawOne(side, mode) {
     const img = loaded.get(`${demo.blocks[state.block].id}-${mode}`);
+    ctx[side].clearRect(0, 0, fw, fh);
     if (!img) return false;
-    const c = state.frame % columns;
-    const r = Math.floor(state.frame / columns);
-    ctx[side].drawImage(img, c * fw, r * fh, fw, fh, 0, 0, fw, fh);
+    ctx[side].drawImage(img, (state.frame % columns) * fw, Math.floor(state.frame / columns) * fh, fw, fh, 0, 0, fw, fh);
     return true;
   }
   function draw() {
-    const b = demo.blocks[state.block];
-    const ok = drawOne("left", b.left) & drawOne("right", state.mode);
-    loaders.forEach((n) => (n.hidden = !!ok));
-    viewer.setAttribute("aria-busy", ok ? "false" : "true");
+    const left = drawOne("left", demo.blocks[state.block].left);
+    const ready = drawOne("right", state.mode) && left;
+    loading.hidden = ready;
+    viewer.setAttribute("aria-busy", String(!ready));
     angle.value = String(state.frame);
     angleValue.textContent = `${Math.round((state.frame * 360) / frames)}°`;
+    angle.setAttribute("aria-valuetext", angleValue.textContent);
+    return ready;
   }
+  async function load() {
+    const { block, mode } = state;
+    const current = () => state.block === block && state.mode === mode;
+    loading.textContent = "Chargement des vues…";
+    draw();
+    try {
+      await ensure(demo.blocks[block], mode);
+      if (current()) draw();
+    } catch {
+      if (current()) loading.textContent = "Vues non chargées. Choisissez la zone à nouveau pour réessayer.";
+    }
+  }
+
+  /* Rotation */
   function setFrame(f) {
     state.frame = ((f % frames) + frames) % frames;
     draw();
@@ -145,51 +166,88 @@ function createViewer(demo) {
   function setPlaying(on) {
     state.playing = on;
     playButton.textContent = on ? "Pause" : "Tourner";
-    playButton.setAttribute("aria-pressed", String(on));
   }
   let last = 0;
   function tick(t) {
-    if (state.playing && t - last >= FRAME_MS) {
+    if (state.playing && state.visible && loading.hidden && t - last >= FRAME_MS) {
       last = t;
       setFrame(state.frame + 1);
     }
     requestAnimationFrame(tick);
   }
-  for (const canvas of Object.values(canvases)) {
-    let start = null;
-    canvas.addEventListener("pointerdown", (e) => {
-      start = { x: e.clientX, frame: state.frame, step: (canvas.clientWidth * 1.2) / frames };
-      canvas.setPointerCapture(e.pointerId);
-      canvas.classList.add("dragging");
-      setPlaying(false);
-    });
-    canvas.addEventListener("pointermove", (e) => {
-      if (start) setFrame(start.frame + Math.round(-(e.clientX - start.x) / start.step));
-    });
-    const end = () => {
-      start = null;
-      canvas.classList.remove("dragging");
-    };
-    canvas.addEventListener("pointerup", end);
-    canvas.addEventListener("pointercancel", end);
-  }
+  new IntersectionObserver(([entry]) => (state.visible = entry.isIntersecting)).observe(frame);
   angle.addEventListener("input", () => {
     setPlaying(false);
     setFrame(Number(angle.value));
   });
   playButton.addEventListener("click", () => setPlaying(!state.playing));
 
+  /* Ligne de comparaison */
+  let sweep = 0;
+  function setSplit(percent) {
+    const v = Math.min(100, Math.max(0, percent));
+    frame.style.setProperty("--split", `${v}%`);
+    handle.setAttribute("aria-valuenow", String(Math.round(v)));
+    handle.setAttribute("aria-valuetext", `${Math.round(v)} % ${LEFT[demo.blocks[state.block].left]}, ${Math.round(100 - v)} % ${MODE_LABELS[state.mode]}`);
+  }
+  function openingSweep() {
+    const start = performance.now();
+    const step = (t) => {
+      const x = Math.min(1, Math.max(0, (t - start) / 1400));
+      setSplit(96 - 46 * (1 - (1 - x) ** 3));
+      if (x < 1) sweep = requestAnimationFrame(step);
+    };
+    sweep = requestAnimationFrame(step);
+  }
+  const stopSweep = () => cancelAnimationFrame(sweep);
+
+  // Tirer la ligne la déplace ; tirer ailleurs fait tourner la zone.
+  let drag = null;
+  frame.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    stopSweep();
+    const onLine = handle.contains(e.target);
+    const box = frame.getBoundingClientRect();
+    drag = onLine
+      ? { box, offset: e.clientX - box.left - (parseFloat(frame.style.getPropertyValue("--split")) / 100) * box.width }
+      : { x: e.clientX, frame: state.frame, step: (box.width * 1.2) / frames };
+    if (!onLine) {
+      setPlaying(false);
+      frame.classList.add("dragging");
+    }
+    frame.setPointerCapture(e.pointerId);
+  });
+  frame.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    if (drag.box) setSplit(((e.clientX - drag.offset - drag.box.left) / drag.box.width) * 100);
+    else setFrame(drag.frame + Math.round(-(e.clientX - drag.x) / drag.step));
+  });
+  const release = () => {
+    drag = null;
+    frame.classList.remove("dragging");
+  };
+  frame.addEventListener("pointerup", release);
+  frame.addEventListener("pointercancel", release);
+  handle.addEventListener("keydown", (e) => {
+    const now = Number(handle.getAttribute("aria-valuenow"));
+    const next = { ArrowLeft: now - 2, ArrowDown: now - 2, ArrowRight: now + 2, ArrowUp: now + 2, PageDown: now - 10, PageUp: now + 10, Home: 0, End: 100 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    stopSweep();
+    setSplit(next);
+  });
+
   const errorKey = el("div", { class: "error-key" }, [
-    el("span", {}, [el("i", { class: "swatch", style: { background: demo.colors.correct } }), " point juste"]),
-    el("span", {}, [el("i", { class: "swatch", style: { background: demo.colors.wrong } }), " point mal classé (grossi et dessiné devant)"]),
+    el("span", {}, [el("i", { class: "swatch", style: { background: demo.colors.correct } }), "point juste"]),
+    el("span", {}, [el("i", { class: "swatch", style: { background: demo.colors.wrong } }), "point mal classé, grossi"]),
   ]);
-  canvases.right.parentElement.append(errorKey);
+  frame.append(errorKey);
   function setMode(mode) {
     state.mode = mode;
     modeGroup.querySelectorAll("button").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode)));
     errorKey.hidden = mode !== "errors";
     updateLabels();
-    draw();
+    return load();
   }
   function buildModes(b) {
     if (!b.right.includes(state.mode)) state.mode = b.right[0];
@@ -200,29 +258,25 @@ function createViewer(demo) {
         return btn;
       }),
     );
-    setMode(state.mode);
   }
 
   const picker = $("#block-picker");
   const perCity = {};
   for (const b of demo.blocks) if (b.unseen) b.number = perCity[b.city] = (perCity[b.city] || 0) + 1;
   const tabs = demo.blocks.map((b, i) => {
-    const score = b.unseen
-      ? "ville jamais vue, sans vérité terrain"
-      : `points justes : PTv3 ${pct(b.models.ptv3.accuracy, 0)}, PointNet++ ${pct(b.models.pn2.accuracy, 0)}`;
-    const tab = el("button", { type: "button", role: "tab", class: "block-tab", "aria-controls": "viewer", "aria-selected": "false", tabindex: "-1" }, [
-      el("img", { src: `assets/blocks/${b.id}-thumb.webp`, alt: "", width: "320", height: "240", loading: "lazy" }),
-      el("span", { class: "tab-name", text: zoneLabel(b) }),
-      el("span", { class: "tab-score", text: score }),
+    const score = b.unseen ? "sans vérité terrain" : `${pct(b.models.ptv3.accuracy)} justes`;
+    const tab = el("button", { type: "button", role: "tab", class: "zone", "aria-controls": "viewer", "aria-selected": "false", tabindex: "-1" }, [
+      el("img", { src: `assets/blocks/${b.id}-thumb.webp`, alt: "", width: "280", height: "210" }),
+      el("span", {}, [el("b", { text: `${b.city} ${b.number}` }), el("span", { text: score })]),
     ]);
     tab.addEventListener("click", () => selectBlock(i));
     tab.addEventListener("keydown", (e) => {
-      const delta = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (!delta) return;
+      const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (next === undefined) return;
       e.preventDefault();
-      const next = (i + delta + tabs.length) % tabs.length;
-      tabs[next].focus();
-      selectBlock(next);
+      const k = (next + tabs.length) % tabs.length;
+      tabs[k].focus();
+      selectBlock(k);
     });
     picker.append(tab);
     return tab;
@@ -238,12 +292,11 @@ function createViewer(demo) {
   }
   function updateLabels() {
     const b = demo.blocks[state.block];
-    const [title, hint] = LEFT[b.left];
-    $("#left-title").textContent = title;
-    $("#left-hint").textContent = hint;
+    $("#left-title").textContent = LEFT[b.left];
+    $("#right-title").textContent = MODE_LABELS[state.mode];
     canvases.left.setAttribute(
       "aria-label",
-      b.left === "truth" ? `Vérité terrain, ${zoneLabel(b)}. ${describe(b.truth_counts, b.points)}` : `Relevé brut, ${zoneLabel(b)}, en niveaux de gris.`,
+      b.left === "truth" ? `Vérité terrain, ${zoneLabel(b)}. ${describe(b.truth_counts, b.points)}` : `Relevé brut, ${zoneLabel(b)}, intensité du retour laser en niveaux de gris.`,
     );
     const m = b.models[state.mode];
     canvases.right.setAttribute(
@@ -252,9 +305,34 @@ function createViewer(demo) {
         ? `Erreurs de Point Transformer V3, ${zoneLabel(b)} : ${pct(1 - b.models.ptv3.accuracy)} des points mal classés, en rouge.`
         : `Prédiction ${MODE_LABELS[state.mode]}, ${zoneLabel(b)}. ${describe(m.pred_counts, b.points)}`,
     );
+    setSplit(parseFloat(frame.style.getPropertyValue("--split")) || 0);
+    renderCartouche(b);
+  }
+  function renderCartouche(b) {
+    const key = state.mode === "pn2" ? "pn2" : "ptv3";
+    $("#block-title").textContent = zoneLabel(b);
+    const rows = b.unseen
+      ? [
+          ["Score", "aucun : pas de vérité terrain publique", "main none"],
+          ["Points de la zone", NF.format(b.points)],
+          ["Modèle", MODE_LABELS[key]],
+          ["Entraîné sur", "les quatre rues annotées de Paris et de Lille"],
+        ]
+      : [
+          [`mIoU sur toute la rue (${b.street})`, pct(demo.results[b.street].models[key].mean_iou), "main"],
+          ["Points justes dans la zone", pct(b.models[key].accuracy)],
+          ["Points de la zone", NF.format(b.points)],
+          ["Modèle", MODE_LABELS[key]],
+          ["Entraîné sur", demo.results[b.street].train.join(", ")],
+        ];
+    $("#cartouche").replaceChildren(
+      ...rows.map(([label, value, kind = ""]) => {
+        const [main, none] = kind.split(" ");
+        return el("div", { class: main || "" }, [el("dt", { text: label }), el("dd", { class: none || "", text: value })]);
+      }),
+    );
   }
   function segBar(container, counts, total, word) {
-    container.replaceChildren();
     container.setAttribute("role", "img");
     container.setAttribute("aria-label", `Points ${word} : ${describe(counts, total)}`);
     counts.forEach((n, i) => {
@@ -262,16 +340,15 @@ function createViewer(demo) {
       const share = n / total;
       const c = classes[i];
       const part = el("div", { class: "seg-part", style: { flex: `${n} 1 0`, background: c.color, color: inkOn(c.color) } });
-      if (share >= 0.12) part.textContent = pct(share, 0);
-      bindTip(part, () => `<strong>${escapeHtml(c.name)}</strong><br>${NF.format(n)} points ${word} · ${pct(share)}`);
+      if (share >= 0.16) part.textContent = pct(share, 0);
+      bindTip(part, () => `<strong>${escapeHtml(c.name)}</strong><br>${NF.format(n)} points ${word}, soit ${pct(share)}`);
       container.append(part);
     });
   }
   function renderInfo(b) {
-    $("#block-title").textContent = `${zoneLabel(b)} — ${NF.format(b.points)} points`;
     $("#block-note").textContent = b.unseen
-      ? "Ville absente de l'entraînement, dont les étiquettes ne sont pas publiques : la prédiction ne peut pas être notée ici. " +
-        "Le modèle montré ici a appris sur les quatre rues annotées de Paris et de Lille."
+      ? "Cette ville est absente de l'entraînement et ses étiquettes ne sont pas publiques : la prédiction ne peut pas être notée. " +
+        "À gauche de la ligne, l'intensité du retour laser, sans annotation."
       : b.note;
     const rows = $("#bars");
     rows.replaceChildren();
@@ -283,30 +360,33 @@ function createViewer(demo) {
     if (!b.unseen) addRow("Vérité", b.truth_counts, "réels");
     addRow("PTv3", b.models.ptv3.pred_counts, "prédits par PTv3");
     if (b.models.pn2) addRow("PointNet++", b.models.pn2.pred_counts, "prédits par PointNet++");
-    const shown = classes.filter((c) => Object.values(b.models).some((m) => m.pred_counts[c.index] > 0) || (b.truth_counts || [])[c.index] > 0);
-    $("#block-legend").replaceChildren(...shown.map((c) => el("li", {}, [el("i", { class: "swatch", style: { background: c.color } }), c.name])));
+    const present = (c) => Object.values(b.models).some((m) => m.pred_counts[c.index] > 0) || (b.truth_counts || [])[c.index] > 0;
+    $("#block-legend").replaceChildren(
+      ...classes.map((c) =>
+        el("li", present(c) ? {} : { class: "absent", title: "absente de cette zone" }, [el("i", { class: "swatch", style: { background: c.color } }), c.name]),
+      ),
+      ...(b.ignored ? [el("li", { title: "points exclus du score" }, [el("i", { class: "swatch", style: { background: demo.colors.ignored } }), "non classé (exclu)"])] : []),
+    );
   }
-  async function selectBlock(i) {
+  function selectBlock(i) {
     state.block = i;
     tabs.forEach((t, k) => {
       t.setAttribute("aria-selected", String(k === i));
       t.tabIndex = k === i ? 0 : -1;
     });
+    const t = tabs[i];
+    picker.scrollTo({ left: t.offsetLeft - (picker.clientWidth - t.offsetWidth) / 2, behavior: reduceMotion ? "auto" : "smooth" });
     const b = demo.blocks[i];
     renderInfo(b);
     buildModes(b);
-    try {
-      await ensure(b);
-    } catch {
-      loaders.forEach((n) => (n.textContent = "Impossible de charger les vues de cette zone."));
-      return;
-    }
-    if (state.block === i) draw();
-    ensure(demo.blocks[(i + 1) % demo.blocks.length]).catch(() => {});
+    return setMode(state.mode);
   }
 
+  setSplit(reduceMotion ? 50 : 96);
   setPlaying(state.playing);
-  selectBlock(0);
+  selectBlock(0).then(() => {
+    if (!reduceMotion && !drag) openingSweep();
+  });
   requestAnimationFrame(tick);
 }
 
@@ -317,7 +397,7 @@ function renderResults(demo) {
   const group = $("#street-switch");
   const buttons = streets.map((s) => {
     const r = demo.results[s];
-    const btn = el("button", { type: "button", "aria-pressed": "false", text: `${r.city} (${s})` });
+    const btn = el("button", { type: "button", "aria-pressed": "false", text: r.city === s ? s : `${r.city} (${s})` });
     btn.addEventListener("click", () => show(s));
     group.append(btn);
     return btn;
@@ -337,12 +417,12 @@ function renderResults(demo) {
     const name = (i) => classes[i].name;
 
     $("#results-lead").textContent =
-      `Rue de ${r.city} (${street}), ${NF.format(p.points)} points, absente de l'entraînement : les deux modèles ont appris sur ` +
+      `Rue de test à ${r.city}, ${NF.format(p.points)} points, absente de l'entraînement : les deux modèles ont appris sur ` +
       `${r.train.join(", ")}. Chaque point reçoit une prédiction ; les points « non classés » sont exclus, comme dans le benchmark.`;
 
     const ground = support[classes.findIndex((c) => c.name === "sol")] / total;
     const tiles = [
-      ["mIoU, Point Transformer V3", pct(p.mean_iou), "moyenne de l'IoU des 9 classes : l'indicateur à retenir"],
+      ["mIoU, Point Transformer V3", pct(p.mean_iou), "moyenne de l'IoU des neuf classes, l'indicateur à retenir"],
       ["mIoU, PointNet++ réentraîné", pct(q.mean_iou), "même rue, mêmes données, même évaluation"],
       ["Précision globale, PTv3", pct(p.overall_accuracy), `le sol fait à lui seul ${pct(ground, 0)} des points`],
     ];
@@ -356,26 +436,22 @@ function renderResults(demo) {
     chart.replaceChildren();
     for (const i of order) {
       const vals = { ptv3: p.iou[name(i)] ?? 0, pn2: q.iou[name(i)] ?? 0 };
-      const track = el("div", { class: "iou-track two", tabindex: "0", "aria-label": `${name(i)} : IoU ${pct(vals.ptv3)} pour PTv3, ${pct(vals.pn2)} pour PointNet++` });
-      Object.entries(vals).forEach(([k, v], j) => {
-        track.append(el("div", { class: `iou-bar s${j}`, style: { width: `${v * 100}%`, background: SERIES[k] } }));
-        track.append(el("span", { class: `iou-value s${j}`, style: { left: `${v * 100}%` }, text: pct(v, 0) }));
-      });
+      const track = el("div", { class: "iou-track", role: "img", tabindex: "0", "aria-label": `${name(i)} : IoU ${pct(vals.ptv3)} pour PTv3, ${pct(vals.pn2)} pour PointNet++` });
+      const values = el("div", { class: "iou-values", "aria-hidden": "true" });
+      for (const [k, v] of Object.entries(vals)) {
+        track.append(el("div", { class: "iou-bar", style: { width: `${v * 100}%`, background: SERIES[k] } }));
+        values.append(el("span", { text: pct(v) }));
+      }
       bindTip(track, () => `<strong>${escapeHtml(name(i))}</strong><br>PTv3 : IoU ${pct(vals.ptv3)}<br>PointNet++ : IoU ${pct(vals.pn2)}<br>${NF.format(support[i])} points réels`);
-      chart.append(el("div", { class: "iou-row" }, [el("div", { class: "iou-name" }, [name(i), el("br"), el("small", { text: `(${compact(support[i])} pts)` })]), track]));
+      chart.append(el("div", { class: "iou-row" }, [el("div", { class: "iou-name" }, [name(i), " ", el("small", { text: `(${compact(support[i])})` })]), track, values]));
     }
-    chart.append(
-      el("div", { class: "iou-axis", "aria-hidden": "true" }, [
-        el("span"),
-        el("div", { class: "iou-ticks" }, [0, 25, 50, 75, 100].map((v) => el("span", { style: { left: `${v}%` }, text: `${v} %` }))),
-      ]),
-    );
+    chart.append(el("div", { class: "iou-axis", "aria-hidden": "true" }, [el("div", { class: "iou-ticks" }, [0, 50, 100].map((v) => el("span", { text: `${v} %` })))]));
 
     const conf = p.confusion;
     const rowShare = (a, b) => conf[a][b] / Math.max(1, conf[a].reduce((x, y) => x + y, 0));
     const table = $("#matrix");
     table.setAttribute("aria-label", "Matrice de confusion de Point Transformer V3, normalisée par ligne");
-    const head = el("tr", {}, [el("th", { class: "corner", scope: "col", text: "réel ↓ / prédit →" })]);
+    const head = el("tr", {}, [el("th", { class: "corner", scope: "col", text: "réel \\ prédit" })]);
     order.forEach((j) => head.append(el("th", { scope: "col" }, [el("span", { text: name(j) })])));
     const body = el("tbody");
     for (const i of order) {
@@ -383,16 +459,16 @@ function renderResults(demo) {
       for (const j of order) {
         const share = rowShare(i, j);
         const count = conf[i][j];
-        const bg = count === 0 ? "#f6f6f6" : rampColor(0.08 + 0.92 * share);
+        const bg = count === 0 ? "#f8fbfd" : rampColor(0.08 + 0.92 * share);
         const td = el("td", { class: i === j ? "diag" : "", style: { background: bg, color: inkOn(bg) } });
         if (share >= 0.05) td.textContent = pct(share, 0);
-        bindTip(td, () => `Réel <strong>${escapeHtml(name(i))}</strong> → prédit <strong>${escapeHtml(name(j))}</strong><br>${NF.format(count)} points · ${pct(share)} des points ${escapeHtml(name(i))}`);
+        bindTip(td, () => `Réel <strong>${escapeHtml(name(i))}</strong> → prédit <strong>${escapeHtml(name(j))}</strong><br>${NF.format(count)} points, soit ${pct(share)} des points ${escapeHtml(name(i))}`);
         tr.append(td);
       }
       body.append(tr);
     }
     table.replaceChildren(el("thead", {}, head), body);
-    document.querySelector(".ramp").style.background = `linear-gradient(to right, ${BLUE_RAMP.join(", ")})`;
+    document.querySelector(".ramp").style.background = `linear-gradient(to right, ${INK_RAMP.join(", ")})`;
 
     $("#class-table").replaceChildren(
       el("thead", {}, el("tr", {}, ["Classe", "Points réels", "IoU PTv3", "IoU PointNet++"].map((t) => el("th", { scope: "col", text: t })))),
@@ -439,5 +515,5 @@ fetch("assets/demo.json")
     renderResults(demo);
   })
   .catch((err) => {
-    $("#viewer").replaceChildren(el("p", { class: "section-lead", text: `Impossible de charger les données de la démo (${err.message}).` }));
+    $("#viewer").replaceChildren(el("p", { class: "intro", text: `Impossible de charger les données de la démo (${err.message}).` }));
   });

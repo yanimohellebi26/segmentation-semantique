@@ -1,6 +1,6 @@
 # Code, données et travaux tiers
 
-Ce dépôt ne contient que le code écrit pour ce projet. Les éléments tiers ci-dessous sont utilisés, mais **ne sont pas redistribués** ici.
+Ce dépôt ne contient que le code écrit pour ce projet, et la police de la démo (dernière section). Les autres éléments tiers ci-dessous sont utilisés, mais **ne sont pas redistribués** ici.
 
 ## Pointnet2_PyTorch (opérateurs CUDA `pointnet2_ops`)
 
@@ -36,3 +36,7 @@ Les modèles de ce dépôt suivent ces architectures ; le code PyTorch est propr
 ## Paris-Lille-3D, version benchmark à 10 classes
 
 - Fichiers `training_10_classes/` (Lille1_1, Lille1_2, Lille2, Paris) et `test_10_classes/` (Ajaccio, Dijon), téléchargés depuis la page officielle <https://npm3d.fr/paris-lille-3d>. Licence **CC BY-NC-ND 3.0** : ni les nuages ni des versions modifiées ne sont redistribués ici. Le README et la démo ne montrent que des rendus et des comptes de points.
+
+## Barlow (police de la démo web)
+
+`demo/assets/fonts/` contient deux graisses de Barlow Semi Condensed (Jeremy Tribby, <https://github.com/jpt/barlow>), tirées du paquet `@fontsource/barlow-semi-condensed`, sous licence SIL Open Font License 1.1 (texte dans `demo/assets/fonts/OFL.txt`).

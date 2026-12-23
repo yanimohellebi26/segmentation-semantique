@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const DEMO = join(ROOT, "demo");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".webp": "image/webp", ".jpg": "image/jpeg" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".webp": "image/webp", ".jpg": "image/jpeg", ".woff2": "font/woff2" };
 
 function serveDemo() {
   const server = createServer((req, res) => {
@@ -123,12 +123,35 @@ const waitFor = async (expression, timeout = 15000) => {
   }
   return false;
 };
+// Étiquettes qui sortent de l'écran ou de leur cadre (zone défilante comprise dans son cadre).
+const SPILLS = `(() => {
+  const out = [];
+  const width = document.documentElement.clientWidth;
+  const name = (n) => (n.className || n.tagName) + " « " + n.textContent.trim().slice(0, 24) + " »";
+  const inside = (n, box) => {
+    const a = n.getBoundingClientRect();
+    return a.width === 0 || (a.left >= box.left - 1 && a.right <= box.right + 1);
+  };
+  const page = { left: 0, right: width };
+  const scrolls = ".zones, .matrix-scroll, .table-scroll, .code, .tooltip, .skip, .handle";
+  for (const n of document.querySelectorAll("body *")) if (!n.closest(scrolls) && !inside(n, page)) out.push(name(n));
+  for (const [items, frame] of [[".iou-values span, .iou-ticks span, .iou-name", "#iou-chart"], [".cartouche dd, .cartouche dt", ".cartouche"], [".modes button", ".modes"]])
+    for (const n of document.querySelectorAll(items)) if (!inside(n, n.closest(frame).getBoundingClientRect())) out.push(name(n));
+  for (const n of document.querySelectorAll(".iou-values span, .seg-part, .zone b, .zone span, .modes button, .cartouche dd, .matrix td, .tile-value")) if (n.scrollWidth > n.clientWidth + 1 && n.clientWidth) out.push("coupé : " + name(n));
+  return out;
+})()`;
+// Part de la vue (canevas) visible dans le premier écran, sans défiler.
+const VISIBLE = `(() => {
+  const r = document.getElementById("frame").getBoundingClientRect();
+  return Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height;
+})()`;
 // Part des pixels non blancs d'un canevas, et part des pixels « rouge erreur ».
 const PIXELS = (id) => `(() => {
   const c = document.getElementById(${JSON.stringify(id)});
   const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
   let ink = 0, red = 0;
   for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] === 0) continue;
     if (d[i] < 240 || d[i + 1] < 240 || d[i + 2] < 240) ink++;
     if (d[i] > 180 && d[i + 1] < 110 && d[i + 2] < 110) red++;
   }
@@ -154,31 +177,50 @@ try {
   const streets = Object.keys(demo.results);
   const n = demo.classes.length;
 
-  check(`${demo.blocks.length} onglets de zones`, await waitFor(`document.querySelectorAll('.block-tab').length === ${demo.blocks.length}`));
+  check(`${demo.blocks.length} onglets de zones`, await waitFor(`document.querySelectorAll('.zone').length === ${demo.blocks.length}`));
   check("vues de la première zone chargées", await waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'"));
   const first = await evaluate(PIXELS("canvas-left"));
   check("vue de gauche dessinée", first.ink > 0.01, `${(first.ink * 100).toFixed(1)} % de pixels non blancs`);
   const b0 = demo.blocks[0];
+  check("vue de droite dessinée", (await evaluate(PIXELS("canvas-right"))).ink > 0.01);
   check("titre de la première zone", (await evaluate("document.getElementById('block-title').textContent")).startsWith(b0.city));
   check("un bouton par vue de droite", (await evaluate("document.querySelectorAll('#right-modes button').length")) === b0.right.length);
 
+  const ready = () => waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'");
+  const split = () => evaluate("Number(document.getElementById('handle').getAttribute('aria-valuenow'))");
+  check("ligne de comparaison au milieu", (await split()) === 50);
+  const grip = await evaluate("(() => { const r = document.querySelector('.grip').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: document.getElementById('frame').clientWidth }; })()");
+  const mouse = (type, x) => page.send("Input.dispatchMouseEvent", { type, x, y: grip.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+  await mouse("mousePressed", grip.x);
+  await mouse("mouseMoved", grip.x + grip.w / 4);
+  await mouse("mouseReleased", grip.x + grip.w / 4);
+  check("tirer la ligne la déplace", Math.abs((await split()) - 75) <= 1, `${await split()} %`);
+  check("tirer la ligne ne fait pas tourner la zone", (await evaluate("document.getElementById('angle-value').textContent")) === "0°");
+  await evaluate("document.getElementById('handle').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))");
+  check("ligne au clavier", Math.abs((await split()) - 73) <= 1, `${await split()} %`);
+
   await evaluate("document.querySelector('[data-mode=errors]').click()");
-  await sleep(200);
+  await ready();
   const red = await evaluate(PIXELS("canvas-right"));
   check("mode erreurs : points rouges", red.red > 0.002, `${(red.red * 100).toFixed(1)} % de pixels rouges`);
   check("légende des erreurs visible", await evaluate("!document.querySelector('.error-key').hidden"));
   await evaluate("document.querySelector('[data-mode=pn2]').click()");
-  await sleep(200);
+  await ready();
   check("vue PointNet++ dessinée", (await evaluate(PIXELS("canvas-right"))).ink > 0.01);
+
+  check("cartouche : mIoU de PointNet++", (await evaluate("document.querySelector('.cartouche .main dd').textContent")) === pct(demo.results[b0.street].models.pn2.mean_iou));
 
   await evaluate(`const a = document.getElementById('angle'); a.value = '${demo.frames / 2}'; a.dispatchEvent(new Event('input'))`);
   check("curseur d'angle → 180°", (await evaluate("document.getElementById('angle-value').textContent")) === "180°");
 
   const unseen = demo.blocks.findIndex((b) => b.unseen);
   if (unseen >= 0) {
-    await evaluate(`document.querySelectorAll('.block-tab')[${unseen}].click()`);
-    await waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'");
+    await evaluate(`document.querySelectorAll('.zone')[${unseen}].click()`);
+    await ready();
     check("ville jamais vue : relevé brut à gauche", (await evaluate("document.getElementById('left-title').textContent")) === "Relevé brut");
+    check("ville jamais vue : aucun score", /pas de vérité terrain/.test(await evaluate("document.getElementById('cartouche').textContent")) && !/%/.test(await evaluate("document.getElementById('cartouche').textContent")));
+    const marked = await evaluate("[...document.querySelectorAll('.zone')].filter(n => /sans vérité terrain/.test(n.textContent)).length");
+    check("zones sans vérité terrain signalées dans la bande", marked === demo.blocks.filter((b) => b.unseen).length, `${marked}`);
     check("ville jamais vue : une seule vue à droite", (await evaluate("document.querySelectorAll('#right-modes button').length")) === 1);
   }
 
@@ -195,11 +237,23 @@ try {
   check("lecture honnête : 4 points", (await evaluate("document.querySelectorAll('#honest-list li').length")) === 4);
   await shot("demo-desktop.png");
 
-  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  await sleep(300);
-  const overflow = await evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
-  check("mobile 390 px : pas de défilement horizontal", overflow <= 0, `${overflow} px`);
-  await shot("demo-mobile.png");
+  for (const [width, height] of [[1440, 900], [1280, 720], [768, 1024], [390, 844]]) {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+    await sleep(300);
+    const overflow = await evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
+    check(`${width} px : pas de défilement horizontal`, overflow <= 0, `${overflow} px`);
+    for (const [k, street] of streets.entries()) {
+      await evaluate(`document.querySelectorAll('#street-switch button')[${k}].click()`);
+      const spills = await evaluate(SPILLS);
+      check(`${width} px, ${street} : aucune étiquette hors de son cadre`, spills.length === 0, spills.slice(0, 5).join(" ; "));
+    }
+    await evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
+    const visible = await evaluate(VISIBLE);
+    check(`${width} × ${height} : la vue tient dans le premier écran`, visible > 0.99, `${Math.round(visible * 100)} %`);
+    const out = await evaluate("(() => { const s = document.getElementById('viewer').getBoundingClientRect(); return [...document.querySelectorAll('.margin *')].filter(n => n.getBoundingClientRect().bottom > s.bottom + 1).map(n => n.className || n.tagName); })()");
+    check(`${width} × ${height} : les marges tiennent dans la planche`, out.length === 0, out.slice(0, 4).join(", "));
+    if (width === 390) await shot("demo-mobile.png");
+  }
 
   check("aucune erreur JavaScript ni ressource manquante", errors.length === 0, errors.join(" ; "));
 } catch (error) {
