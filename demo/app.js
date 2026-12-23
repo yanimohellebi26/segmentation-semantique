@@ -413,7 +413,7 @@ function renderResults(demo) {
       })
       .join(" et ");
     const items = [
-      "<strong>La rue de test n'a jamais été vue.</strong> Les hyperparamètres ont été fixés avant toute évaluation et c'est le modèle de la dernière étape qui est noté : aucune rue de test n'a servi à les régler.",
+      "<strong>La rue de test n'a jamais été vue.</strong> Les hyperparamètres ont été fixés avant toute évaluation et c'est le modèle de la dernière étape qui est noté : aucune rue de test n'a servi à les régler. Un seul entraînement par modèle et par rue : l'écart entre graines n'est pas mesuré.",
       `<strong>Les classes les plus difficiles ici sont</strong> ${weakText}.`,
       `<strong>La précision globale flatte les modèles.</strong> Le sol fait ${pct(ground, 0)} des points : le reconnaître suffit à afficher une précision élevée. Le mIoU, qui pèse autant un potelet qu'une façade, est l'indicateur à retenir.`,
       "<strong>Ces chiffres ne se comparent pas au classement officiel du benchmark</strong>, calculé sur trois autres rues (Ajaccio et Dijon) dont les étiquettes ne sont pas publiques.",

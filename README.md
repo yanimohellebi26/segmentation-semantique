@@ -4,7 +4,7 @@
 
 **Démo en ligne : [segmentation-semantique.vercel.app](https://segmentation-semantique.vercel.app)**. Six zones de deux rues absentes de l'entraînement (Lille2 et Paris), à faire tourner : vérité terrain, Point Transformer V3, PointNet++ et points mal classés, avec l'IoU par classe de chaque rue. Trois zones d'Ajaccio et de Dijon, villes absentes des données annotées, montrent en plus la prédiction d'un modèle entraîné sur les quatre rues, sans score possible. La page ne publie que des vues rendues et des comptes de points ([`scripts/build_demo.py`](scripts/build_demo.py)).
 
-Chaque point d'un relevé LiDAR de rue reçoit une classe parmi les neuf notées du benchmark [Paris-Lille-3D](THIRD_PARTY.md#paris-lille-3d-version-benchmark-à-10-classes) : sol, bâtiment, poteau/panneau/feu, potelet, poubelle, barrière, piéton, voiture, végétation. Le modèle principal est **Point Transformer V3** initialisé avec les poids pré-entraînés **Utonia** (ICML 2026), affiné sur trois rues annotées et noté sur la quatrième, entière. La référence est le PointNet++ de 2025 (section [Version 2025](#version-2025--pointnet-sur-des-blocs-tirés-au-hasard)), réentraîné sur les mêmes rues avec la même perte et la même évaluation.
+Chaque point d'un relevé LiDAR de rue reçoit une classe parmi les neuf notées du benchmark [Paris-Lille-3D](THIRD_PARTY.md#paris-lille-3d-version-benchmark-à-10-classes) : sol, bâtiment, poteau/panneau/feu, potelet, poubelle, barrière, piéton, voiture, végétation. Le modèle principal est **Point Transformer V3** initialisé avec les poids pré-entraînés **Utonia** (ICML 2026), affiné sur trois rues annotées et noté sur la quatrième, entière. La référence est le PointNet++ de 2025 (section [Version 2025](#version-2025--pointnet-sur-des-blocs-tirés-au-hasard)), réentraîné sur les mêmes rues avec la même perte et la même évaluation, mais sur des zones plus petites (rayon de 10 m et 8 192 points, contre 20 m et 100 000 cellules).
 
 ![Zone de Lille2 en rotation : vérité terrain à gauche, prédiction de Point Transformer V3 à droite](docs/rotation_2026.gif)
 
@@ -14,12 +14,12 @@ Chaque point d'un relevé LiDAR de rue reçoit une classe parmi les neuf notées
 
 Deux découpages : le modèle apprend sur trois des quatre rues annotées et il est noté sur la quatrième, à pleine résolution. Chaque point reçoit une prédiction ; les points « non classés » sont exclus du score, comme dans le benchmark. Les chiffres sont lus dans [`reports/2026/`](reports/2026) par `python scripts/report_tables.py`.
 
-| Rue de test | Rues d'entraînement | Points | Modèle | mIoU | Précision globale | Précision moyenne par classe |
-|---|---|---:|---|---:|---:|---:|
-| Lille2 (Lille) | Lille1_1, Lille1_2, Paris | 21 402 421 | Point Transformer V3 + Utonia | **91,0 %** | 99,1 % | 95,3 % |
-| Lille2 (Lille) | Lille1_1, Lille1_2, Paris | 21 402 421 | PointNet++ réentraîné | **72,5 %** | 97,6 % | 80,2 % |
-| Paris | Lille1_1, Lille1_2, Lille2 | 38 332 543 | Point Transformer V3 + Utonia | **91,2 %** | 99,0 % | 92,8 % |
-| Paris | Lille1_1, Lille1_2, Lille2 | 38 332 543 | PointNet++ réentraîné | **58,1 %** | 94,9 % | 62,3 % |
+| Rue de test | Rues d'entraînement | Points | Modèle | Graines | mIoU | Précision globale | Précision moyenne par classe |
+|---|---|---:|---|---:|---:|---:|---:|
+| Lille2 (Lille) | Lille1_1, Lille1_2, Paris | 21 402 421 | Point Transformer V3 + Utonia | 1 | **91,0 %** | 99,1 % | 95,3 % |
+| Lille2 (Lille) | Lille1_1, Lille1_2, Paris | 21 402 421 | PointNet++ réentraîné | 1 | **72,5 %** | 97,6 % | 80,2 % |
+| Paris | Lille1_1, Lille1_2, Lille2 | 38 332 543 | Point Transformer V3 + Utonia | 1 | **91,2 %** | 99,0 % | 92,8 % |
+| Paris | Lille1_1, Lille1_2, Lille2 | 38 332 543 | PointNet++ réentraîné | 1 | **58,1 %** | 94,9 % | 62,3 % |
 
 ![IoU par classe des deux modèles sur Lille2 et sur Paris](docs/iou_2026.png)
 
@@ -41,6 +41,8 @@ Sur Paris, PointNet++ ne reconnaît presque plus les piétons (IoU 7,5 %) ni les
 
 - **Paris est le test le plus dur.** Pour Lille2, l'entraînement contient Lille1, relevé dans la même ville. Pour Paris, le modèle n'a vu que Lille. Point Transformer V3 y reste à 91,2 % de mIoU ; PointNet++ passe de 72,5 % à 58,1 %.
 - **Un seul entraînement par découpage.** Les hyperparamètres ont été fixés avant toute évaluation (recette d'affinage de Pointcept), avec la graine 0, et c'est le modèle de la dernière étape qui est noté : aucune rue de test n'a servi à régler quoi que ce soit. L'écart entre graines n'est pas mesuré, et la référence PointNet++ n'a pas été réglée non plus.
+- **L'écart avec PointNet++ n'est pas dû à la seule architecture.** Il mêle l'architecture, les poids pré-entraînés et la taille des zones. L'apport propre des poids Utonia n'est pas encore mesuré : il faut entraîner Point Transformer V3 sans pré-entraînement, à budget égal. [`scripts/run_seeds.sh`](scripts/run_seeds.sh) prépare ce calcul, avec deux graines de plus pour les deux modèles. Même ensuite, le reste de l'écart mêlera architecture et taille des zones.
+- **Pas de recouvrement connu avec le pré-entraînement.** Paris-Lille-3D ne figure pas dans les données de pré-entraînement d'Utonia listées par l'article ([arXiv 2603.03283](https://arxiv.org/abs/2603.03283), tableau 12), qui cite notamment nuScenes, Waymo et SemanticKITTI pour le LiDAR de rue.
 - **La précision globale flatte les deux modèles.** Le sol et les bâtiments font 90,6 % des points notés de Lille2 et 72,5 % de ceux de Paris. Le mIoU, qui pèse autant un potelet qu'une façade, est l'indicateur à retenir.
 - **Classes les plus faibles.** La poubelle sur Paris (IoU 54,9 % : 24 % de ses points pris pour « barrière », 15 % pour « voiture »), la barrière sur Lille2 (76,6 %) et la végétation sur Lille2 (83,4 %, 12 % de ses points pris pour « sol »).
 - **Pas comparable au classement officiel**, calculé sur des rues d'Ajaccio et de Dijon dont les étiquettes ne sont pas publiques. La démo en montre trois zones, sans score.
@@ -73,6 +75,9 @@ python -m segmentation3d.finetune --data $D --train Lille1_1 Lille1_2 Lille2 Par
 python -m segmentation3d.evaluate_npm3d $T/ajaccio_2.ply $T/ajaccio_57.ply $T/dijon_9.ply --no-labels \
     --checkpoint runs/utonia_all/last.pth --report runs/utonia_all/predict_test.json --save-pred runs/utonia_all
 
+# Ablation sans pré-entraînement, puis graines 1 et 2 : 10 entraînements, 9 à 10 h de L40S (SMOKE=1 : essai en 20 étapes)
+DATA=$D bash scripts/run_seeds.sh
+
 # Démo et figures du README
 python scripts/build_demo.py --data data/npm3d --runs runs --docs docs
 ```
@@ -92,7 +97,7 @@ pip install -r requirements-dev.txt
 ruff check . && pytest
 ```
 
-Les 36 tests couvrent la lecture et l'écriture PLY, les métriques, les classes du benchmark, la grille et les zones de Point Transformer V3, la perte de Lovász, les opérateurs PointNet++ (comparés à des implémentations naïves) et l'inférence. Ils tournent en CI sur CPU sans les données ; celui qui charge le checkpoint 2025 est sauté quand il est absent.
+Les 40 tests couvrent la lecture et l'écriture PLY, les métriques, les tableaux de résultats de ce README, les classes du benchmark, la grille et les zones de Point Transformer V3, la perte de Lovász, les opérateurs PointNet++ (comparés à des implémentations naïves) et l'inférence. Ils tournent en CI sur CPU sans les données ; celui qui charge le checkpoint 2025 est sauté quand il est absent.
 
 ## Version 2025 : PointNet++ sur des blocs tirés au hasard
 

@@ -79,8 +79,8 @@ def main(argv=None) -> None:
     model, cfg, step = load_finetuned(args.checkpoint, device)
     max_points = args.max_points or cfg["max_points"]
     angles = tuple(2 * np.pi * r / args.rotations for r in range(args.rotations))
-    report = {"checkpoint": str(args.checkpoint), "step": step, "train": cfg["train"], "backbone": cfg["backbone"],
-              "pretrained": not cfg.get("scratch", False), "feat": cfg["feat"], "max_points": max_points,
+    report = {"checkpoint": str(args.checkpoint), "step": step, "train": cfg["train"], "seed": cfg["seed"],
+              "backbone": cfg["backbone"], "pretrained": not cfg.get("scratch", False), "feat": cfg["feat"], "max_points": max_points,
               "rotations": args.rotations, "classes": list(CLASS_NAMES), "clouds": {}}
     total = np.zeros((NUM_CLASSES, NUM_CLASSES), dtype=np.int64)
     for path in args.clouds:
