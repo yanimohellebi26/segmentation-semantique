@@ -28,6 +28,7 @@ environment.yml
 
 # Dossiers générés
 data/
+runs/
 data/test/
 data/train/
 models/

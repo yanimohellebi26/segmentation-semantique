@@ -3,111 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Segmentation sémantique 3D de rues — Point Transformer V3 sur Paris-Lille-3D</title>
-  <meta name="description" content="Point Transformer V3 (poids Utonia) et PointNet++ sur des rues LiDAR de Paris et Lille jamais vues à l'entraînement : faites tourner chaque zone, comparez vérité terrain et prédictions, lisez l'IoU par classe.">
+  <title>Segmentation sémantique 3D de rues : Point Transformer V3 sur Paris-Lille-3D</title>
+  <meta name="description" content="Point Transformer V3 (poids Utonia) et PointNet++ sur des rues LiDAR de Paris et Lille jamais vues à l'entraînement : tirez la ligne pour comparer vérité terrain et prédiction, lisez l'IoU par classe.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Segmentation sémantique 3D de rues — Point Transformer V3">
-  <meta property="og:description" content="Des zones de rues LiDAR jamais vues à l'entraînement : vérité terrain, Point Transformer V3, PointNet++ et erreurs, avec l'IoU par classe.">
-  <meta property="og:image" content="assets/apercu.jpg">
-  <meta name="theme-color" content="#ffffff">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='9' cy='20' r='5' fill='%2300b894'/%3E%3Ccircle cx='21' cy='11' r='5' fill='%23257de0'/%3E%3Ccircle cx='22' cy='24' r='4' fill='%23f47230'/%3E%3C/svg%3E">
+  <meta property="og:url" content="https://segmentation-semantique.vercel.app/">
+  <meta property="og:title" content="Segmentation sémantique 3D de rues : Point Transformer V3">
+  <meta property="og:description" content="Des zones de rues LiDAR jamais vues à l'entraînement : vérité terrain d'un côté de la ligne, prédiction de l'autre, avec l'IoU par classe.">
+  <meta property="og:image" content="https://segmentation-semantique.vercel.app/assets/apercu.jpg">
+  <meta name="theme-color" content="#edf3f8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='9' cy='20' r='5' fill='%233ca03c'/%3E%3Ccircle cx='21' cy='11' r='5' fill='%23257de0'/%3E%3Ccircle cx='22' cy='24' r='4' fill='%23f47230'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/barlow-semi-condensed-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/barlow-semi-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <a class="skip" href="#visionneuse">Aller à la visionneuse</a>
+  <a class="skip" href="#handle">Aller à la vue</a>
 
-  <header class="hero wrap">
-    <p class="eyebrow">Nuages de points LiDAR · Point Transformer V3 · Paris-Lille-3D</p>
-    <h1>Segmentation sémantique 3D de rues</h1>
-    <p class="lead">
-      Un relevé LiDAR de rue compte des dizaines de millions de points. Le modèle donne une classe à chacun :
-      sol, bâtiment, voiture, piéton, potelet… Il a appris sur trois rues de Paris et de Lille et il est noté
-      sur une quatrième, jamais vue. Faites tourner des zones de 24&nbsp;m et comparez la vérité terrain aux
-      prédictions de Point Transformer V3 et de PointNet++. Trois zones d'Ajaccio et de Dijon, deux villes absentes
-      des données annotées, montrent le modèle là où personne ne peut le noter.
-    </p>
-    <p class="replay-note">
-      <strong>Mode relecture.</strong> Les prédictions ont été calculées hors ligne sur GPU ;
-      la page affiche des vues rendues et des comptes de points, sans rien calculer ni télécharger de données brutes.
-    </p>
-    <nav class="hero-links" aria-label="Liens du projet">
-      <a class="button primary" href="https://github.com/yanimohellebi26/segmentation-semantique">Code sur GitHub</a>
-      <a class="button" href="#resultats">Résultats par rue</a>
-    </nav>
-  </header>
-
-  <main>
-    <section id="visionneuse" class="wrap section" aria-labelledby="titre-visionneuse">
-      <h2 id="titre-visionneuse">Zones des rues de test</h2>
-      <p class="section-lead">Glissez sur une vue pour tourner autour de la zone ; les deux vues restent alignées.</p>
-      <div class="block-picker" role="tablist" aria-label="Choix de la zone" id="block-picker"></div>
-
-      <div class="viewer" id="viewer" aria-busy="true">
-        <figure class="panel">
-          <figcaption class="panel-head">
-            <span class="panel-title" id="left-title">Vérité terrain</span>
-            <span class="panel-hint" id="left-hint">annotation du jeu de données</span>
-          </figcaption>
-          <div class="stage">
-            <canvas id="canvas-left" width="560" height="420" role="img" aria-label="Vue de gauche"></canvas>
-            <div class="loading" hidden>Chargement des vues…</div>
-          </div>
-        </figure>
-        <figure class="panel">
-          <figcaption class="panel-head">
-            <div class="segmented" role="group" aria-label="Vue de droite" id="right-modes"></div>
-          </figcaption>
-          <div class="stage">
-            <canvas id="canvas-right" width="560" height="420" role="img" aria-label="Vue de droite"></canvas>
-            <div class="loading" hidden>Chargement des vues…</div>
-          </div>
-        </figure>
+  <div class="first">
+    <header class="top">
+      <div class="top-text">
+        <h1>Segmentation sémantique 3D de rues</h1>
+        <p>Un modèle donne une classe à chaque point d'un relevé LiDAR. Tirez la ligne pour comparer sa prédiction à l'annotation humaine.</p>
       </div>
+      <nav class="top-links" aria-label="Liens du projet">
+        <a href="#resultats">Résultats par rue</a>
+        <a class="button" href="https://github.com/yanimohellebi26/segmentation-semantique">Code sur GitHub</a>
+      </nav>
+    </header>
 
-      <div class="controls">
-        <button type="button" class="button small" id="play" aria-pressed="true">Pause</button>
-        <label class="angle">
-          <span>Angle de vue</span>
-          <input type="range" id="angle" min="0" max="35" step="1" value="0">
-          <output id="angle-value" for="angle">0°</output>
-        </label>
-      </div>
-
-      <div class="block-info" aria-live="polite">
-        <div class="block-text">
-          <h3 id="block-title">—</h3>
-          <p id="block-note"></p>
+    <section class="sheet" id="viewer" role="tabpanel" aria-label="Vue de la zone choisie" aria-busy="true">
+      <div class="margin margin-left">
+        <div class="modes-block">
+          <p class="margin-title">À droite de la ligne</p>
+          <div class="modes" role="group" aria-label="Vue à droite de la ligne" id="right-modes"></div>
         </div>
-        <div class="composition">
-          <p class="mini-title">Répartition des points de la zone</p>
-          <div id="bars"></div>
+        <div class="legend-block">
+          <p class="margin-title">Classes</p>
           <ul class="legend" id="block-legend" aria-label="Légende des classes"></ul>
+        </div>
+        <div class="turn">
+          <button type="button" class="play" id="play">Pause</button>
+          <output id="angle-value" for="angle">0°</output>
+          <input type="range" id="angle" min="0" max="23" step="1" value="0" aria-label="Angle de vue">
+        </div>
+      </div>
+
+      <div class="view">
+        <div class="stage">
+          <div class="frame" id="frame">
+            <p class="side side-left"><span id="left-title">Vérité terrain</span></p>
+            <p class="side side-right"><span id="right-title">Point Transformer V3</span></p>
+            <canvas id="canvas-left" width="560" height="420" role="img" aria-label="Vue à gauche de la ligne"></canvas>
+            <canvas id="canvas-right" width="560" height="420" role="img" aria-label="Vue à droite de la ligne"></canvas>
+            <div class="handle" id="handle" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Ligne de comparaison" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+              <span class="grip" aria-hidden="true"><svg width="20" height="14" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 1 1 7l5 6M14 1l5 6-5 6"/></svg></span>
+            </div>
+            <p class="loading" id="loading">Chargement des vues…</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="margin margin-right">
+        <div class="cartouche">
+          <h2 id="block-title" aria-live="polite">Zone</h2>
+          <dl id="cartouche"></dl>
         </div>
       </div>
     </section>
 
-    <section id="resultats" class="wrap section" aria-labelledby="titre-resultats">
+    <div class="zones" role="tablist" aria-label="Choix de la zone" id="block-picker"></div>
+  </div>
+
+  <main>
+    <section class="section two" aria-labelledby="titre-zone">
+      <div>
+        <h2 id="titre-zone">Ce que contient la zone</h2>
+        <p class="intro" id="block-note"></p>
+      </div>
+      <div>
+        <div id="bars"></div>
+        <p class="fine">Prédictions calculées hors ligne sur GPU. La page rejoue des vues rendues et des comptes de points ; elle ne télécharge aucun nuage.</p>
+      </div>
+    </section>
+
+    <section id="resultats" class="section" aria-labelledby="titre-resultats">
       <h2 id="titre-resultats">Résultats sur une rue entière</h2>
-      <div class="segmented street-switch" role="group" aria-label="Rue de test" id="street-switch"></div>
-      <p class="section-lead" id="results-lead"></p>
+      <div class="streets" role="group" aria-label="Rue de test" id="street-switch"></div>
+      <p class="intro" id="results-lead"></p>
       <div class="tiles" id="tiles"></div>
 
       <div class="charts">
-        <figure class="chart-card">
+        <figure>
           <figcaption>
             <h3>IoU par classe</h3>
             <p class="chart-sub">Intersection sur union entre points prédits et points réels de chaque classe. Nombre de points réels entre parenthèses.</p>
             <p class="series-legend" id="series-legend"></p>
           </figcaption>
-          <div class="iou-chart" id="iou-chart"></div>
+          <div id="iou-chart"></div>
         </figure>
-        <figure class="chart-card">
+        <figure>
           <figcaption>
             <h3>Matrice de confusion de Point Transformer V3</h3>
-            <p class="chart-sub">Ligne = classe réelle, colonne = classe prédite. Chaque ligne est normalisée : la case dit quelle part des points de cette classe a reçu chaque prédiction.</p>
+            <p class="chart-sub">Une ligne par classe réelle, une colonne par classe prédite. Chaque case donne la part des points de la ligne qui a reçu cette prédiction.</p>
           </figcaption>
-          <div class="matrix-scroll"><table class="matrix" id="matrix"></table></div>
+          <div class="matrix-scroll" tabindex="0" role="region" aria-label="Matrice de confusion, à faire défiler"><table class="matrix" id="matrix"></table></div>
           <div class="ramp-legend" aria-hidden="true"><span>0 %</span><span class="ramp"></span><span>100 %</span></div>
         </figure>
       </div>
@@ -117,38 +117,40 @@
         <div class="table-scroll"><table id="class-table"></table></div>
       </details>
 
-      <div class="honest">
-        <h3>Lecture honnête</h3>
+      <div class="limits two">
+        <h3>Limites de ces chiffres</h3>
         <ul id="honest-list"></ul>
       </div>
     </section>
 
-    <section class="wrap section" aria-labelledby="titre-methode">
-      <h2 id="titre-methode">Comment c'est fait</h2>
-      <ol class="steps">
-        <li><strong>Données.</strong> Paris-Lille-3D, version du benchmark : quatre rues annotées à la main (deux portions de Lille1, Lille2 et Paris), neuf classes notées, sol compris. Chaque modèle apprend sur trois rues et il est noté sur la quatrième, à pleine résolution ; deux découpages, l'un testé sur Lille2, l'autre sur Paris.</li>
-        <li><strong>Modèle.</strong> Point Transformer V3, initialisé avec les poids <em>Utonia</em> (ICML 2026) : un encodeur appris sans étiquettes sur des nuages de toutes origines, LiDAR de rue, scènes d'intérieur, relevés aériens, objets, puis affiné avec une petite tête de classification : 8&nbsp;000 étapes, lots de quatre zones de 100&nbsp;000 cellules de 5&nbsp;cm, entropie croisée plus perte de Lovász, sur un GPU L40S.</li>
-        <li><strong>Référence.</strong> Le PointNet++ de 2025, même architecture, réentraîné sur les mêmes rues avec la même perte et la même évaluation : c'est lui qui dit ce que le nouveau modèle apporte.</li>
-        <li><strong>Évaluation.</strong> La rue de test est couverte de zones qui se chevauchent ; les probabilités de chaque cellule sont moyennées puis recopiées sur tous ses points. Les métriques suivent le benchmark : points « non classés » exclus.</li>
-      </ol>
-      <pre class="code"><code>pip install -r requirements.txt -r requirements-ptv3.txt
+    <section class="section method two" aria-labelledby="titre-methode">
+      <h2 id="titre-methode">Méthode</h2>
+      <div>
+      <dl>
+        <div><dt>Données</dt><dd>Paris-Lille-3D, version du benchmark : quatre rues annotées à la main (deux portions de Lille1, Lille2 et Paris), neuf classes notées, sol compris. Chaque modèle apprend sur trois rues et il est noté sur la quatrième, à pleine résolution. Il y a deux découpages, l'un testé sur Lille2, l'autre sur Paris.</dd></div>
+        <div><dt>Modèle</dt><dd>Point Transformer V3, initialisé avec les poids Utonia (ICML 2026), un encodeur appris sans étiquettes sur des nuages de toutes origines : LiDAR de rue, scènes d'intérieur, relevés aériens, objets. Il est ensuite affiné avec une petite tête de classification : 8&nbsp;000 étapes, lots de quatre zones de 100&nbsp;000 cellules de 5&nbsp;cm, entropie croisée plus perte de Lovász, sur un GPU L40S. Paris-Lille-3D ne figure pas dans les données de pré-entraînement listées par l'article d'Utonia (tableau 12).</dd></div>
+        <div><dt>Référence</dt><dd>Le PointNet++ de 2025, même architecture, réentraîné sur les mêmes rues avec la même perte et la même évaluation, mais sur des zones plus petites (rayon de 10&nbsp;m et 8&nbsp;192 points, contre 20&nbsp;m et 100&nbsp;000 cellules). L'écart entre les deux modèles mêle donc architecture, poids pré-entraînés et taille des zones ; l'apport propre des poids Utonia n'est pas encore mesuré.</dd></div>
+        <div><dt>Évaluation</dt><dd>La rue de test est couverte de zones qui se chevauchent ; les probabilités de chaque cellule sont moyennées puis recopiées sur tous ses points. Comme dans le benchmark, les points « non classés » sont exclus.</dd></div>
+      </dl>
+      <pre class="code" tabindex="0"><code>pip install -r requirements.txt -r requirements-ptv3.txt
 python -m segmentation3d.finetune --data data/npm3d/training_10_classes --train Lille1_1 Lille1_2 Paris --out runs/utonia
 python -m segmentation3d.evaluate_npm3d data/npm3d/training_10_classes/Lille2.ply --checkpoint runs/utonia/last.pth</code></pre>
       <p class="fine">Données, reproduction et régénération de cette page : voir le <a href="https://github.com/yanimohellebi26/segmentation-semantique#readme">README</a> (<code>python scripts/build_demo.py</code>).</p>
+      </div>
     </section>
   </main>
 
-  <footer class="wrap footer">
+  <footer class="footer">
     <p>
-      Données : <strong>Paris-Lille-3D</strong>, X. Roynard, J.-E. Deschaud, F. Goulette, <em>IJRR</em> 2018 (MINES ParisTech), licence CC BY-NC-ND 3.0 ;
+      Données : Paris-Lille-3D, X. Roynard, J.-E. Deschaud, F. Goulette, <em>IJRR</em> 2018 (MINES ParisTech), licence CC BY-NC-ND 3.0 ;
       les vues sont des rendus, les nuages de points ne sont pas redistribués.
-      Modèle : <strong>Point Transformer V3</strong> (X. Wu <em>et al.</em>, CVPR 2024) et poids <strong>Utonia</strong> (Y. Zhang <em>et al.</em>, ICML 2026), Pointcept, CC BY-NC 4.0.
-      Référence : <strong>PointNet++</strong>, C. R. Qi <em>et al.</em>, NeurIPS 2017.
+      Modèle : Point Transformer V3 (X. Wu <em>et al.</em>, CVPR 2024) et poids Utonia (Y. Zhang <em>et al.</em>, ICML 2026), Pointcept, CC BY-NC 4.0.
+      Référence : PointNet++, C. R. Qi <em>et al.</em>, NeurIPS 2017. Police : Barlow, SIL OFL 1.1.
     </p>
-    <p>Code du projet sous licence MIT · <a href="https://github.com/yanimohellebi26/segmentation-semantique">github.com/yanimohellebi26/segmentation-semantique</a></p>
+    <p>Code du projet sous licence MIT : <a href="https://github.com/yanimohellebi26/segmentation-semantique">github.com/yanimohellebi26/segmentation-semantique</a></p>
   </footer>
 
   <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
-  <noscript><p class="wrap">Cette page a besoin de JavaScript pour afficher les vues et les graphiques. Les mêmes résultats sont dans le README du dépôt GitHub.</p></noscript>
+  <noscript><p class="section">Cette page a besoin de JavaScript pour afficher les vues et les graphiques. Les mêmes résultats sont dans le README du dépôt GitHub.</p></noscript>
 </body>
 </html>

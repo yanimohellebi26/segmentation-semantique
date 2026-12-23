@@ -70,11 +70,11 @@ class Crops(torch.utils.data.Dataset):
 def train(args) -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(args.seed)
-    device = torch.device("cuda")
+    device = torch.device(args.device)
     clouds = [subsample_cloud(read_cloud(args.data / f"{n}.ply"), 0.02) for n in args.train]
     data = Crops(clouds, args.steps * args.batch, args.radius, args.num_points, args.coord_div, args.seed)
     loader = torch.utils.data.DataLoader(data, batch_size=args.batch, num_workers=args.workers, persistent_workers=True,
-                                         prefetch_factor=4, pin_memory=True)
+                                         prefetch_factor=4, pin_memory=device.type == "cuda")
     model = PointNet2(NUM_CLASSES).to(device).train()
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=args.lr, total_steps=args.steps, pct_start=0.05)
@@ -114,7 +114,7 @@ def evaluate(args) -> None:
     model = PointNet2(NUM_CLASSES)
     model.load_state_dict(state["model"])
     model.to(device).eval()
-    report = {"checkpoint": str(args.checkpoint), "train": cfg["train"], "model": "PointNet++ (2025)", "clouds": {}}
+    report = {"checkpoint": str(args.checkpoint), "train": cfg["train"], "seed": cfg["seed"], "model": "PointNet++ (2025)", "clouds": {}}
     rng = np.random.default_rng(0)
     group = 8
     for path in args.clouds:
@@ -185,6 +185,7 @@ def main(argv=None) -> None:
     t.add_argument("--lr", type=float, default=1e-3)
     t.add_argument("--workers", type=int, default=12)
     t.add_argument("--seed", type=int, default=0)
+    t.add_argument("--device", default="cuda", help="cpu : seulement pour vérifier la chaîne sur quelques étapes")
     t.set_defaults(func=train)
     e = sub.add_parser("evaluate")
     e.add_argument("clouds", nargs="+", type=Path)
