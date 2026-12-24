@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/yanimohellebi26/segmentation-semantique/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/segmentation-semantique/actions/workflows/ci.yml)
 
+> **In English.** Each point of a street lidar survey gets one of 9 classes: ground, building, car, pedestrian and so on. Point Transformer V3, started from the pretrained Utonia weights, is fine-tuned on three streets of Paris-Lille-3D and scored on the fourth. On Paris, after training on Lille only, it reaches 91.2% mIoU, against 58.1% for PointNet++ retrained on the same streets. These figures come from a single seed, and bins remain the weakest class (54.9% IoU on Paris). [Explore the predictions](https://segmentation-semantique.vercel.app).
+
 **Démo en ligne : [segmentation-semantique.vercel.app](https://segmentation-semantique.vercel.app)**. Six zones de deux rues absentes de l'entraînement (Lille2 et Paris), à faire tourner. Une ligne à tirer sépare la vérité terrain de la prédiction de Point Transformer V3, de celle de PointNet++ ou des points mal classés ; l'IoU par classe de chaque rue suit. Trois zones d'Ajaccio et de Dijon, villes absentes des données annotées, montrent en plus la prédiction d'un modèle entraîné sur les quatre rues, sans score possible. La page ne publie que des vues rendues et des comptes de points ([`scripts/build_demo.py`](scripts/build_demo.py)).
 
 Chaque point d'un relevé LiDAR de rue reçoit une classe parmi les neuf notées du benchmark [Paris-Lille-3D](THIRD_PARTY.md#paris-lille-3d-version-benchmark-à-10-classes) : sol, bâtiment, poteau/panneau/feu, potelet, poubelle, barrière, piéton, voiture, végétation. Le modèle principal est **Point Transformer V3** initialisé avec les poids pré-entraînés **Utonia** (ICML 2026), affiné sur trois rues annotées et noté sur la quatrième, entière. La référence est le PointNet++ de 2025 (section [Version 2025](#version-2025--pointnet-sur-des-blocs-tirés-au-hasard)), réentraîné sur les mêmes rues avec la même perte et la même évaluation, mais sur des zones plus petites (rayon de 10 m et 8 192 points, contre 20 m et 100 000 cellules).
@@ -39,6 +41,8 @@ Sur Paris, PointNet++ ne reconnaît presque plus les piétons (IoU 7,5 %) ni les
 
 ### Lecture honnête
 
+Données, usage prévu et limites sont résumés en anglais dans la [fiche du modèle](MODEL_CARD.md).
+
 - **Paris est le test le plus dur.** Pour Lille2, l'entraînement contient Lille1, relevé dans la même ville. Pour Paris, le modèle n'a vu que Lille. Point Transformer V3 y reste à 91,2 % de mIoU ; PointNet++ passe de 72,5 % à 58,1 %.
 - **Un seul entraînement par découpage.** Les hyperparamètres ont été fixés avant toute évaluation (recette d'affinage de Pointcept), avec la graine 0, et c'est le modèle de la dernière étape qui est noté : aucune rue de test n'a servi à régler quoi que ce soit. L'écart entre graines n'est pas mesuré, et la référence PointNet++ n'a pas été réglée non plus.
 - **L'écart avec PointNet++ n'est pas dû à la seule architecture.** Il mêle l'architecture, les poids pré-entraînés et la taille des zones. L'apport propre des poids Utonia n'est pas encore mesuré : il faut entraîner Point Transformer V3 sans pré-entraînement, à budget égal. [`scripts/run_seeds.sh`](scripts/run_seeds.sh) prépare ce calcul, avec deux graines de plus pour les deux modèles. Même ensuite, le reste de l'écart mêlera architecture et taille des zones.
@@ -58,8 +62,6 @@ pip install -r requirements.txt -r requirements-ptv3.txt
 D=data/npm3d/training_10_classes
 
 # Point Transformer V3 + Utonia (poids téléchargés depuis Hugging Face au premier lancement), testé sur Lille2
-> **In English.** Each point of a street lidar survey gets one of 9 classes: ground, building, car, pedestrian and so on. Point Transformer V3, started from the pretrained Utonia weights, is fine-tuned on three streets of Paris-Lille-3D and scored on the fourth. On Paris, after training on Lille only, it reaches 91.2% mIoU, against 58.1% for PointNet++ retrained on the same streets. These figures come from a single seed, and bins remain the weakest class (54.9% IoU on Paris). [Explore the predictions](https://segmentation-semantique.vercel.app).
-
 python -m segmentation3d.finetune --data $D --train Lille1_1 Lille1_2 Paris --out runs/utonia_test-Lille2
 python -m segmentation3d.evaluate_npm3d $D/Lille2.ply --checkpoint runs/utonia_test-Lille2/last.pth \
     --report runs/utonia_test-Lille2/eval_Lille2.json --save-pred runs/utonia_test-Lille2
