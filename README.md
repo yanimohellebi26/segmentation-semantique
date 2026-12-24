@@ -58,6 +58,8 @@ pip install -r requirements.txt -r requirements-ptv3.txt
 D=data/npm3d/training_10_classes
 
 # Point Transformer V3 + Utonia (poids téléchargés depuis Hugging Face au premier lancement), testé sur Lille2
+> **In English.** Each point of a street lidar survey gets one of 9 classes: ground, building, car, pedestrian and so on. Point Transformer V3, started from the pretrained Utonia weights, is fine-tuned on three streets of Paris-Lille-3D and scored on the fourth. On Paris, after training on Lille only, it reaches 91.2% mIoU, against 58.1% for PointNet++ retrained on the same streets. These figures come from a single seed, and bins remain the weakest class (54.9% IoU on Paris). [Explore the predictions](https://segmentation-semantique.vercel.app).
+
 python -m segmentation3d.finetune --data $D --train Lille1_1 Lille1_2 Paris --out runs/utonia_test-Lille2
 python -m segmentation3d.evaluate_npm3d $D/Lille2.ply --checkpoint runs/utonia_test-Lille2/last.pth \
     --report runs/utonia_test-Lille2/eval_Lille2.json --save-pred runs/utonia_test-Lille2
