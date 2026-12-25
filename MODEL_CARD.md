@@ -23,7 +23,7 @@
 | Paris | Point Transformer V3 + Utonia | 91.2% | 99.0% | 1 |
 | Paris | PointNet++, retrained | 58.1% | 94.9% | 1 |
 
-Read the mIoU first: ground and buildings make up 90.6% of the scored points in Lille2 and 72.5% in Paris, which flatters overall accuracy. Raw figures are in [`reports/2026/`](reports/2026), and scores per class in the [README](README.md).
+Read the mIoU first: ground and buildings make up 90.6% of the scored points in Lille2 and 72.5% in Paris, which flatters overall accuracy. Raw figures are in [`reports/2026/`](reports/2026), and scores per class in the [README](README.md) and the [demo](https://segmentation-semantique.vercel.app/en/).
 
 ## Limits
 

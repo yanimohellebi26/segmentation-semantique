@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Segmentation sémantique 3D de rues : Point Transformer V3 sur Paris-Lille-3D</title>
   <meta name="description" content="Point Transformer V3 (poids Utonia) et PointNet++ sur des rues LiDAR de Paris et Lille jamais vues à l'entraînement : tirez la ligne pour comparer vérité terrain et prédiction, lisez l'IoU par classe.">
+  <link rel="canonical" href="https://segmentation-semantique.vercel.app/">
+  <link rel="alternate" hreflang="fr" href="https://segmentation-semantique.vercel.app/">
+  <link rel="alternate" hreflang="en" href="https://segmentation-semantique.vercel.app/en/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://segmentation-semantique.vercel.app/">
   <meta property="og:title" content="Segmentation sémantique 3D de rues : Point Transformer V3">
@@ -15,6 +18,7 @@
   <link rel="preload" href="assets/fonts/barlow-semi-condensed-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/barlow-semi-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <script src="strings.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -27,6 +31,7 @@
         <p>Un modèle donne une classe à chaque point d'un relevé LiDAR. Tirez la ligne pour comparer sa prédiction à l'annotation humaine.</p>
       </div>
       <nav class="top-links" aria-label="Liens du projet">
+        <a href="en/" hreflang="en" lang="en" class="lang">English</a>
         <a href="#resultats">Résultats par rue</a>
         <a class="button" href="https://github.com/yanimohellebi26/segmentation-semantique">Code sur GitHub</a>
       </nav>
