@@ -151,6 +151,8 @@ def render_turntable(
             r, c = divmod(frame, COLUMNS)
             atlas[r * h : (r + 1) * h, c * w : (c + 1) * w] = np.asarray(fig.canvas.buffer_rgba())[:, :, :3]
         Image.fromarray(atlas).save(out_dir / f"{name}-{mode}.webp", "WEBP", quality=66, method=6)
+        if mode in ("truth", "ptv3"):  # vue d'ouverture, affichée avant la planche entière
+            Image.fromarray(atlas[:h, :w]).save(out_dir / f"{name}-{mode}-first.webp", "WEBP", quality=80, method=6)
         if mode == thumb_mode:
             Image.fromarray(atlas[:h, :w]).resize((w // 2, h // 2), Image.LANCZOS).save(
                 out_dir / f"{name}-thumb.webp", "WEBP", quality=85, method=6

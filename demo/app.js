@@ -126,12 +126,28 @@ function createViewer(demo) {
     }
     return cache.get(key);
   }
+  // Ouverture : la première vue seule (environ vingt fois plus légère que la planche), le temps que tout arrive.
+  const first = new Map();
+  function openingView(b) {
+    for (const mode of [b.left, state.mode]) {
+      const img = new Image();
+      img.onload = () => {
+        first.set(`${b.id}-${mode}`, img);
+        draw();
+      };
+      img.src = `assets/blocks/${b.id}-${mode}-first.webp`;
+    }
+  }
   const ensure = (b, mode) => Promise.all([atlas(b.id, b.left), atlas(b.id, mode)]);
 
   function drawOne(side, mode) {
-    const img = loaded.get(`${demo.blocks[state.block].id}-${mode}`);
+    const key = `${demo.blocks[state.block].id}-${mode}`;
+    const img = loaded.get(key);
     ctx[side].clearRect(0, 0, fw, fh);
-    if (!img) return false;
+    if (!img) {
+      if (state.frame === 0 && first.has(key)) ctx[side].drawImage(first.get(key), 0, 0, fw, fh);
+      return false;
+    }
     ctx[side].drawImage(img, (state.frame % columns) * fw, Math.floor(state.frame / columns) * fh, fw, fh, 0, 0, fw, fh);
     return true;
   }
@@ -384,6 +400,7 @@ function createViewer(demo) {
 
   setSplit(reduceMotion ? 50 : 96);
   setPlaying(state.playing);
+  openingView(demo.blocks[0]);
   selectBlock(0).then(() => {
     if (!reduceMotion && !drag) openingSweep();
   });
