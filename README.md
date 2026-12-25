@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/yanimohellebi26/segmentation-semantique/actions/workflows/ci.yml/badge.svg)](https://github.com/yanimohellebi26/segmentation-semantique/actions/workflows/ci.yml)
 
-> **In English.** Each point of a street lidar survey gets one of 9 classes: ground, building, car, pedestrian and so on. Point Transformer V3, started from the pretrained Utonia weights, is fine-tuned on three streets of Paris-Lille-3D and scored on the fourth. On Paris, after training on Lille only, it reaches 91.2% mIoU, against 58.1% for PointNet++ retrained on the same streets. These figures come from a single seed, and bins remain the weakest class (54.9% IoU on Paris). [Explore the predictions](https://segmentation-semantique.vercel.app).
+> **In English.** Each point of a street lidar survey gets one of 9 classes: ground, building, car, pedestrian and so on. Point Transformer V3, started from the pretrained Utonia weights, is fine-tuned on three streets of Paris-Lille-3D and scored on the fourth. On Paris, after training on Lille only, it reaches 91.2% mIoU, against 58.1% for PointNet++ retrained on the same streets. These figures come from a single seed, and bins remain the weakest class (54.9% IoU on Paris). [Explore the predictions](https://segmentation-semantique.vercel.app/en/) (demo in English).
 
-**Démo en ligne : [segmentation-semantique.vercel.app](https://segmentation-semantique.vercel.app)**. Six zones de deux rues absentes de l'entraînement (Lille2 et Paris), à faire tourner. Une ligne à tirer sépare la vérité terrain de la prédiction de Point Transformer V3, de celle de PointNet++ ou des points mal classés ; l'IoU par classe de chaque rue suit. Trois zones d'Ajaccio et de Dijon, villes absentes des données annotées, montrent en plus la prédiction d'un modèle entraîné sur les quatre rues, sans score possible. La page ne publie que des vues rendues et des comptes de points ([`scripts/build_demo.py`](scripts/build_demo.py)).
+**Démo en ligne : [segmentation-semantique.vercel.app](https://segmentation-semantique.vercel.app)**, en français et [en anglais](https://segmentation-semantique.vercel.app/en/). Six zones de deux rues absentes de l'entraînement (Lille2 et Paris), à faire tourner. Une ligne à tirer sépare la vérité terrain de la prédiction de Point Transformer V3, de celle de PointNet++ ou des points mal classés ; l'IoU par classe de chaque rue suit. Trois zones d'Ajaccio et de Dijon, villes absentes des données annotées, montrent en plus la prédiction d'un modèle entraîné sur les quatre rues, sans score possible. La page ne publie que des vues rendues et des comptes de points ([`scripts/build_demo.py`](scripts/build_demo.py)).
 
 Chaque point d'un relevé LiDAR de rue reçoit une classe parmi les neuf notées du benchmark [Paris-Lille-3D](THIRD_PARTY.md#paris-lille-3d-version-benchmark-à-10-classes) : sol, bâtiment, poteau/panneau/feu, potelet, poubelle, barrière, piéton, voiture, végétation. Le modèle principal est **Point Transformer V3** initialisé avec les poids pré-entraînés **Utonia** (ICML 2026), affiné sur trois rues annotées et noté sur la quatrième, entière. La référence est le PointNet++ de 2025 (section [Version 2025](#version-2025--pointnet-sur-des-blocs-tirés-au-hasard)), réentraîné sur les mêmes rues avec la même perte et la même évaluation, mais sur des zones plus petites (rayon de 10 m et 8 192 points, contre 20 m et 100 000 cellules).
 
@@ -27,13 +27,13 @@ Deux découpages : le modèle apprend sur trois des quatre rues annotées et il 
 
 | Classe | Lille2 : PTv3 | Lille2 : PointNet++ | Paris : PTv3 | Paris : PointNet++ | Points Lille2 | Points Paris |
 |---|---:|---:|---:|---:|---:|---:|
-| sol | 98,8 % | 98,0 % | 99,3 % | 97,5 % | 12 042 099 | 18 106 481 |
-| bâtiment | 99,5 % | 97,0 % | 98,6 % | 93,7 % | 7 193 259 | 8 948 787 |
+| sol | 98,7 % | 98,0 % | 99,3 % | 97,5 % | 12 042 099 | 18 106 481 |
+| bâtiment | 99,5 % | 96,9 % | 98,6 % | 93,7 % | 7 193 259 | 8 948 787 |
 | poteau, panneau, feu | 86,7 % | 66,4 % | 92,0 % | 48,5 % | 109 906 | 193 167 |
 | potelet | 89,9 % | 57,1 % | 94,5 % | 38,6 % | 7 298 | 24 327 |
 | poubelle | 85,7 % | 60,4 % | 54,9 % | 11,3 % | 115 885 | 28 113 |
-| barrière | 76,6 % | 51,2 % | 91,8 % | 48,2 % | 54 818 | 2 389 916 |
-| piéton | 98,5 % | 61,7 % | 94,8 % | 7,5 % | 11 233 | 137 281 |
+| barrière | 76,6 % | 51,3 % | 91,8 % | 48,2 % | 54 818 | 2 389 916 |
+| piéton | 98,4 % | 61,7 % | 94,8 % | 7,5 % | 11 233 | 137 281 |
 | voiture | 99,6 % | 95,7 % | 99,3 % | 92,5 % | 770 451 | 1 298 547 |
 | végétation | 83,4 % | 65,3 % | 95,9 % | 85,0 % | 917 631 | 6 213 720 |
 
@@ -101,7 +101,7 @@ pip install -r requirements-dev.txt
 ruff check . && pytest
 ```
 
-Les 40 tests couvrent la lecture et l'écriture PLY, les métriques, les tableaux de résultats de ce README, les classes du benchmark, la grille et les zones de Point Transformer V3, la perte de Lovász, les opérateurs PointNet++ (comparés à des implémentations naïves) et l'inférence. Ils tournent en CI sur CPU sans les données ; celui qui charge le checkpoint 2025 est sauté quand il est absent.
+Les 41 tests couvrent la lecture et l'écriture PLY, les métriques, les tableaux de résultats de ce README, les classes du benchmark, la grille et les zones de Point Transformer V3, la perte de Lovász, les opérateurs PointNet++ (comparés à des implémentations naïves) et l'inférence. Ils tournent en CI sur CPU sans les données ; celui qui charge le checkpoint 2025 est sauté quand il est absent.
 
 ## Version 2025 : PointNet++ sur des blocs tirés au hasard
 

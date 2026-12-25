@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.report_tables import class_table, gaps, load, pct, summary_table
+from scripts.report_tables import class_table, exact_iou, gaps, load, pct, summary_table
 
 
 def write(folder: Path, name: str, street: str, miou: float, train=("Lille1_1",)) -> None:
@@ -28,6 +28,14 @@ def test_rapports_publies_lisibles():
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     for line in summary_table(r) + class_table(r):
         assert line in readme  # le README cite exactement les rapports
+
+
+def test_iou_sans_double_arrondi():
+    # 98 448 / 100 000 = 0,98448 devient 0,9845, que l'affichage monterait à 98,5 %.
+    cloud = {"iou": {"sol": 0.9845, "voiture": 0.0}, "confusion": [[98448, 1552], [0, 0]]}
+    iou = exact_iou(cloud)
+    assert iou["sol"] == pytest.approx(0.98448) and iou["voiture"] == 0
+    assert pct([iou["sol"]]) == "98,4 %"
 
 
 def test_graines_et_apport_du_preentrainement(tmp_path):

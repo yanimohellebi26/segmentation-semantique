@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D semantic segmentation of streets: Point Transformer V3 on Paris-Lille-3D</title>
+  <meta name="description" content="Point Transformer V3 (Utonia weights) and PointNet++ on lidar streets of Paris and Lille never seen in training: drag the line to compare ground truth and prediction, and read the IoU per class.">
+  <link rel="canonical" href="https://segmentation-semantique.vercel.app/en/">
+  <link rel="alternate" hreflang="fr" href="https://segmentation-semantique.vercel.app/">
+  <link rel="alternate" hreflang="en" href="https://segmentation-semantique.vercel.app/en/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://segmentation-semantique.vercel.app/en/">
+  <meta property="og:title" content="3D semantic segmentation of streets: Point Transformer V3">
+  <meta property="og:description" content="Areas of lidar streets never seen in training: ground truth on one side of the line, prediction on the other, with the IoU per class.">
+  <meta property="og:image" content="https://segmentation-semantique.vercel.app/assets/apercu.jpg">
+  <meta name="theme-color" content="#edf3f8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='9' cy='20' r='5' fill='%233ca03c'/%3E%3Ccircle cx='21' cy='11' r='5' fill='%23257de0'/%3E%3Ccircle cx='22' cy='24' r='4' fill='%23f47230'/%3E%3C/svg%3E">
+  <link rel="preload" href="../assets/fonts/barlow-semi-condensed-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/barlow-semi-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css">
+  <script src="../strings.js" defer></script>
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#handle">Skip to the view</a>
+
+  <div class="first">
+    <header class="top">
+      <div class="top-text">
+        <h1>3D semantic segmentation of streets</h1>
+        <p>A model gives a class to every point of a lidar survey. Drag the line to compare its prediction with the human labels.</p>
+      </div>
+      <nav class="top-links" aria-label="Project links">
+        <a href="../" hreflang="fr" lang="fr" class="lang">Français</a>
+        <a href="#results">Results by street</a>
+        <a class="button" href="https://github.com/yanimohellebi26/segmentation-semantique">Code on GitHub</a>
+      </nav>
+    </header>
+
+    <section class="sheet" id="viewer" role="tabpanel" aria-label="View of the chosen area" aria-busy="true">
+      <div class="margin margin-left">
+        <div class="modes-block">
+          <p class="margin-title">Right of the line</p>
+          <div class="modes" role="group" aria-label="View on the right of the line" id="right-modes"></div>
+        </div>
+        <div class="legend-block">
+          <p class="margin-title">Classes</p>
+          <ul class="legend" id="block-legend" aria-label="Class legend"></ul>
+        </div>
+        <div class="turn">
+          <button type="button" class="play" id="play">Pause</button>
+          <output id="angle-value" for="angle">0°</output>
+          <input type="range" id="angle" min="0" max="23" step="1" value="0" aria-label="Viewing angle">
+        </div>
+      </div>
+
+      <div class="view">
+        <div class="stage">
+          <div class="frame" id="frame">
+            <p class="side side-left"><span id="left-title">Ground truth</span></p>
+            <p class="side side-right"><span id="right-title">Point Transformer V3</span></p>
+            <canvas id="canvas-left" width="560" height="420" role="img" aria-label="View on the left of the line"></canvas>
+            <canvas id="canvas-right" width="560" height="420" role="img" aria-label="View on the right of the line"></canvas>
+            <div class="handle" id="handle" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Comparison line" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+              <span class="grip" aria-hidden="true"><svg width="20" height="14" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 1 1 7l5 6M14 1l5 6-5 6"/></svg></span>
+            </div>
+            <p class="loading" id="loading">Loading the views…</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="margin margin-right">
+        <div class="cartouche">
+          <h2 id="block-title" aria-live="polite">Area</h2>
+          <dl id="cartouche"></dl>
+        </div>
+      </div>
+    </section>
+
+    <div class="zones" role="tablist" aria-label="Choose an area" id="block-picker"></div>
+  </div>
+
+  <main>
+    <section class="section two" aria-labelledby="area-title">
+      <div>
+        <h2 id="area-title">What the area contains</h2>
+        <p class="intro" id="block-note"></p>
+      </div>
+      <div>
+        <div id="bars"></div>
+        <p class="fine">Predictions were computed offline on a GPU. This page replays rendered views and point counts; it downloads no point cloud.</p>
+      </div>
+    </section>
+
+    <section id="results" class="section" aria-labelledby="results-title">
+      <h2 id="results-title">Results on a whole street</h2>
+      <div class="streets" role="group" aria-label="Test street" id="street-switch"></div>
+      <p class="intro" id="results-lead"></p>
+      <div class="tiles" id="tiles"></div>
+
+      <div class="charts">
+        <figure>
+          <figcaption>
+            <h3>IoU per class</h3>
+            <p class="chart-sub">Intersection over union between the predicted and actual points of each class. Number of actual points in brackets.</p>
+            <p class="series-legend" id="series-legend"></p>
+          </figcaption>
+          <div id="iou-chart"></div>
+        </figure>
+        <figure>
+          <figcaption>
+            <h3>Confusion matrix of Point Transformer V3</h3>
+            <p class="chart-sub">One row per actual class, one column per predicted class. Each cell gives the share of the row's points that received that prediction.</p>
+          </figcaption>
+          <div class="matrix-scroll" tabindex="0" role="region" aria-label="Confusion matrix, scrollable"><table class="matrix" id="matrix"></table></div>
+          <div class="ramp-legend" aria-hidden="true"><span>0%</span><span class="ramp"></span><span>100%</span></div>
+        </figure>
+      </div>
+
+      <details class="table-view">
+        <summary>Show the figures per class as a table</summary>
+        <div class="table-scroll"><table id="class-table"></table></div>
+      </details>
+
+      <div class="limits two">
+        <h3>Limits of these figures</h3>
+        <ul id="honest-list"></ul>
+      </div>
+    </section>
+
+    <section class="section method two" aria-labelledby="method-title">
+      <h2 id="method-title">Method</h2>
+      <div>
+      <dl>
+        <div><dt>Data</dt><dd>Paris-Lille-3D, benchmark version: four hand-labelled streets (two stretches of Lille1, Lille2 and Paris) and nine scored classes, ground included. Each model learns on three streets and is scored on the fourth, at full resolution. There are two splits, one tested on Lille2, the other on Paris.</dd></div>
+        <div><dt>Model</dt><dd>Point Transformer V3, started from the Utonia weights (ICML 2026), an encoder trained without labels on point clouds of many kinds: street lidar, indoor scenes, aerial surveys, objects. It is then fine-tuned with a small classification head: 8,000 steps, batches of four areas of 100,000 cells of 5&nbsp;cm, cross-entropy plus Lovász loss, on one L40S GPU. Paris-Lille-3D is not in the pretraining data listed in the Utonia paper (table 12).</dd></div>
+        <div><dt>Baseline</dt><dd>The 2025 PointNet++, same architecture, retrained on the same streets with the same loss and the same evaluation, but on smaller areas (10&nbsp;m radius and 8,192 points, against 20&nbsp;m and 100,000 cells). The gap between the two models therefore mixes architecture, pretrained weights and area size; what the Utonia weights add on their own has not been measured yet.</dd></div>
+        <div><dt>Evaluation</dt><dd>Overlapping areas cover the test street; the probabilities of each cell are averaged, then copied to all its points. As in the benchmark, unclassified points are left out.</dd></div>
+      </dl>
+      <pre class="code" tabindex="0"><code>pip install -r requirements.txt -r requirements-ptv3.txt
+python -m segmentation3d.finetune --data data/npm3d/training_10_classes --train Lille1_1 Lille1_2 Paris --out runs/utonia
+python -m segmentation3d.evaluate_npm3d data/npm3d/training_10_classes/Lille2.ply --checkpoint runs/utonia/last.pth</code></pre>
+      <p class="fine">Data, licence and limits: see the <a href="https://github.com/yanimohellebi26/segmentation-semantique/blob/master/MODEL_CARD.md">model card</a>. The steps to reproduce the results are in the <a href="https://github.com/yanimohellebi26/segmentation-semantique#reproduire">README</a>, in French.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>
+      Data: Paris-Lille-3D, X. Roynard, J.-E. Deschaud, F. Goulette, <em>IJRR</em> 2018 (MINES ParisTech), CC BY-NC-ND 3.0 licence;
+      the views are renderings, the point clouds are not redistributed.
+      Model: Point Transformer V3 (X. Wu <em>et al.</em>, CVPR 2024) and Utonia weights (Y. Zhang <em>et al.</em>, ICML 2026), Pointcept, CC BY-NC 4.0.
+      Baseline: PointNet++, C. R. Qi <em>et al.</em>, NeurIPS 2017. Typeface: Barlow, SIL OFL 1.1.
+    </p>
+    <p>Project code under the MIT licence: <a href="https://github.com/yanimohellebi26/segmentation-semantique">github.com/yanimohellebi26/segmentation-semantique</a></p>
+  </footer>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <noscript><p class="section">This page needs JavaScript to show the views and charts. The same results are in the README of the GitHub repository.</p></noscript>
+</body>
+</html>

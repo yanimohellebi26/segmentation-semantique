@@ -93,16 +93,33 @@ async function launchChrome() {
 }
 
 const results = [];
+let lang = "fr";
 function check(name, ok, detail = "") {
   results.push(ok);
-  console.log(`${ok ? "ok  " : "ÉCHEC"} ${name}${detail ? ` — ${detail}` : ""}`);
+  console.log(`${ok ? "ok  " : "ÉCHEC"} [${lang}] ${name}${detail ? ` — ${detail}` : ""}`);
 }
 
 const args = process.argv.slice(2);
 const screenshots = args.find((a) => a.startsWith("--screenshots="))?.split("=")[1] || process.env.SCREENSHOTS;
 const target = args.find((a) => !a.startsWith("--"));
 const server = target ? null : await serveDemo();
-const url = target || server.url;
+const url = (target || server.url).replace(/\/?$/, "/");
+// La démo existe en deux langues, qui partagent app.js : mêmes contrôles, textes attendus différents.
+const PAGES = {
+  fr: { path: "", locale: "fr-FR", raw: "Relevé brut", noScore: "pas de vérité terrain", unseen: "sans vérité terrain", other: "en/" },
+  en: { path: "en/", locale: "en-GB", raw: "Raw scan", noScore: "no public ground truth", unseen: "no ground truth", other: "" },
+};
+// Restes de français dans la page anglaise : textes, infobulles et étiquettes pour lecteur d'écran.
+const FRENCH = `(() => {
+  const texts = [document.title];
+  for (const n of document.querySelectorAll("body *")) {
+    if (n.closest(".lang, script, noscript")) continue;
+    for (const c of n.childNodes) if (c.nodeType === 3) texts.push(c.textContent);
+    for (const a of ["aria-label", "aria-valuetext", "title", "alt"]) if (n.hasAttribute(a)) texts.push(n.getAttribute(a));
+  }
+  const french = /[éèêàùœ«»]|\\b(le|la|les|des|une|du|et|sur|sol|poubelle|barri|voiture|potelet|poteau|rue|classe|erreurs|justes|soit)\\b|\\d,\\d(?!\\d\\d)|\\s%/i;
+  return texts.filter((t) => french.test(t.replace(/et al\\./g, ""))).map((t) => t.trim().slice(0, 60));
+})()`;
 const { page, close } = await launchChrome();
 const errors = [];
 page.on((msg) => {
@@ -169,90 +186,112 @@ try {
   await page.send("Network.enable");
   await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  await page.send("Page.navigate", { url });
+  for (const [code, want] of Object.entries(PAGES)) {
+    lang = code;
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    await page.send("Page.navigate", { url: url + want.path });
+    await waitFor(`document.readyState === "complete" && document.documentElement.lang === "${lang}"`);
 
-  // Les valeurs attendues sont relues dans demo.json : le script vaut pour toute régénération de la démo.
-  const demo = JSON.parse(await (await fetch(new URL("assets/demo.json", url.endsWith("/") ? url : url + "/"))).text());
-  const pct = (x) => new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x);
-  const streets = Object.keys(demo.results);
-  const n = demo.classes.length;
+    // Les valeurs attendues sont relues dans demo.json : le script vaut pour toute régénération de la démo.
+    const demo = JSON.parse(await (await fetch(new URL("assets/demo.json", url))).text());
+    const pct = (x) => new Intl.NumberFormat(want.locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x);
+    const streets = Object.keys(demo.results);
+    const n = demo.classes.length;
 
-  check(`${demo.blocks.length} onglets de zones`, await waitFor(`document.querySelectorAll('.zone').length === ${demo.blocks.length}`));
-  check("vues de la première zone chargées", await waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'"));
-  const first = await evaluate(PIXELS("canvas-left"));
-  check("vue de gauche dessinée", first.ink > 0.01, `${(first.ink * 100).toFixed(1)} % de pixels non blancs`);
-  const b0 = demo.blocks[0];
-  check("vue de droite dessinée", (await evaluate(PIXELS("canvas-right"))).ink > 0.01);
-  check("titre de la première zone", (await evaluate("document.getElementById('block-title').textContent")).startsWith(b0.city));
-  check("un bouton par vue de droite", (await evaluate("document.querySelectorAll('#right-modes button').length")) === b0.right.length);
+    check(`${demo.blocks.length} onglets de zones`, await waitFor(`document.querySelectorAll('.zone').length === ${demo.blocks.length}`));
+    check("vues de la première zone chargées", await waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'"));
+    const first = await evaluate(PIXELS("canvas-left"));
+    check("vue de gauche dessinée", first.ink > 0.01, `${(first.ink * 100).toFixed(1)} % de pixels non blancs`);
+    const b0 = demo.blocks[0];
+    check("vue de droite dessinée", (await evaluate(PIXELS("canvas-right"))).ink > 0.01);
+    check("titre de la première zone", (await evaluate("document.getElementById('block-title').textContent")).startsWith(b0.city));
+    check("un bouton par vue de droite", (await evaluate("document.querySelectorAll('#right-modes button').length")) === b0.right.length);
 
-  const ready = () => waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'");
-  const split = () => evaluate("Number(document.getElementById('handle').getAttribute('aria-valuenow'))");
-  check("ligne de comparaison au milieu", (await split()) === 50);
-  const grip = await evaluate("(() => { const r = document.querySelector('.grip').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: document.getElementById('frame').clientWidth }; })()");
-  const mouse = (type, x) => page.send("Input.dispatchMouseEvent", { type, x, y: grip.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
-  await mouse("mousePressed", grip.x);
-  await mouse("mouseMoved", grip.x + grip.w / 4);
-  await mouse("mouseReleased", grip.x + grip.w / 4);
-  check("tirer la ligne la déplace", Math.abs((await split()) - 75) <= 1, `${await split()} %`);
-  check("tirer la ligne ne fait pas tourner la zone", (await evaluate("document.getElementById('angle-value').textContent")) === "0°");
-  await evaluate("document.getElementById('handle').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))");
-  check("ligne au clavier", Math.abs((await split()) - 73) <= 1, `${await split()} %`);
+    const ready = () => waitFor("document.getElementById('viewer').getAttribute('aria-busy') === 'false'");
+    const split = () => evaluate("Number(document.getElementById('handle').getAttribute('aria-valuenow'))");
+    check("ligne de comparaison au milieu", (await split()) === 50);
+    const grip = await evaluate("(() => { const r = document.querySelector('.grip').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: document.getElementById('frame').clientWidth }; })()");
+    const mouse = (type, x) => page.send("Input.dispatchMouseEvent", { type, x, y: grip.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+    await mouse("mousePressed", grip.x);
+    await mouse("mouseMoved", grip.x + grip.w / 4);
+    await mouse("mouseReleased", grip.x + grip.w / 4);
+    check("tirer la ligne la déplace", Math.abs((await split()) - 75) <= 1, `${await split()} %`);
+    check("tirer la ligne ne fait pas tourner la zone", (await evaluate("document.getElementById('angle-value').textContent")) === "0°");
+    await evaluate("document.getElementById('handle').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))");
+    check("ligne au clavier", Math.abs((await split()) - 73) <= 1, `${await split()} %`);
 
-  await evaluate("document.querySelector('[data-mode=errors]').click()");
-  await ready();
-  const red = await evaluate(PIXELS("canvas-right"));
-  check("mode erreurs : points rouges", red.red > 0.002, `${(red.red * 100).toFixed(1)} % de pixels rouges`);
-  check("légende des erreurs visible", await evaluate("!document.querySelector('.error-key').hidden"));
-  await evaluate("document.querySelector('[data-mode=pn2]').click()");
-  await ready();
-  check("vue PointNet++ dessinée", (await evaluate(PIXELS("canvas-right"))).ink > 0.01);
-
-  check("cartouche : mIoU de PointNet++", (await evaluate("document.querySelector('.cartouche .main dd').textContent")) === pct(demo.results[b0.street].models.pn2.mean_iou));
-
-  await evaluate(`const a = document.getElementById('angle'); a.value = '${demo.frames / 2}'; a.dispatchEvent(new Event('input'))`);
-  check("curseur d'angle → 180°", (await evaluate("document.getElementById('angle-value').textContent")) === "180°");
-
-  const unseen = demo.blocks.findIndex((b) => b.unseen);
-  if (unseen >= 0) {
-    await evaluate(`document.querySelectorAll('.zone')[${unseen}].click()`);
+    await evaluate("document.querySelector('[data-mode=errors]').click()");
     await ready();
-    check("ville jamais vue : relevé brut à gauche", (await evaluate("document.getElementById('left-title').textContent")) === "Relevé brut");
-    check("ville jamais vue : aucun score", /pas de vérité terrain/.test(await evaluate("document.getElementById('cartouche').textContent")) && !/%/.test(await evaluate("document.getElementById('cartouche').textContent")));
-    const marked = await evaluate("[...document.querySelectorAll('.zone')].filter(n => /sans vérité terrain/.test(n.textContent)).length");
-    check("zones sans vérité terrain signalées dans la bande", marked === demo.blocks.filter((b) => b.unseen).length, `${marked}`);
-    check("ville jamais vue : une seule vue à droite", (await evaluate("document.querySelectorAll('#right-modes button').length")) === 1);
-  }
+    const red = await evaluate(PIXELS("canvas-right"));
+    check("mode erreurs : points rouges", red.red > 0.002, `${(red.red * 100).toFixed(1)} % de pixels rouges`);
+    check("légende des erreurs visible", await evaluate("!document.querySelector('.error-key').hidden"));
+    await evaluate("document.querySelector('[data-mode=pn2]').click()");
+    await ready();
+    check("vue PointNet++ dessinée", (await evaluate(PIXELS("canvas-right"))).ink > 0.01);
 
-  for (const [k, street] of streets.entries()) {
-    await evaluate(`document.querySelectorAll('#street-switch button')[${k}].click()`);
-    const r = demo.results[street].models;
-    const tiles = await evaluate("[...document.querySelectorAll('.tile-value')].map(n => n.textContent)");
-    const want = [pct(r.ptv3.mean_iou), pct(r.pn2.mean_iou), pct(r.ptv3.overall_accuracy)];
-    check(`tuiles de ${street}`, JSON.stringify(tiles) === JSON.stringify(want), `${tiles.join(" | ")} (attendu ${want.join(" | ")})`);
-  }
-  check(`IoU : ${n} classes`, (await evaluate("document.querySelectorAll('.iou-track').length")) === n);
-  check(`matrice ${n} × ${n}`, (await evaluate("document.querySelectorAll('#matrix tbody td').length")) === n * n);
-  check(`tableau des ${n} classes`, (await evaluate("document.querySelectorAll('#class-table tbody tr').length")) === n);
-  check("lecture honnête : 4 points", (await evaluate("document.querySelectorAll('#honest-list li').length")) === 4);
-  await shot("demo-desktop.png");
+    check("cartouche : mIoU de PointNet++", (await evaluate("document.querySelector('.cartouche .main dd').textContent")) === pct(demo.results[b0.street].models.pn2.mean_iou));
 
-  for (const [width, height] of [[1440, 900], [1280, 720], [768, 1024], [390, 844]]) {
-    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
-    await sleep(300);
-    const overflow = await evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
-    check(`${width} px : pas de défilement horizontal`, overflow <= 0, `${overflow} px`);
+    await evaluate(`const a = document.getElementById('angle'); a.value = '${demo.frames / 2}'; a.dispatchEvent(new Event('input'))`);
+    check("curseur d'angle → 180°", (await evaluate("document.getElementById('angle-value').textContent")) === "180°");
+
+    const unseen = demo.blocks.findIndex((b) => b.unseen);
+    if (unseen >= 0) {
+      await evaluate(`document.querySelectorAll('.zone')[${unseen}].click()`);
+      await ready();
+      check("ville jamais vue : relevé brut à gauche", (await evaluate("document.getElementById('left-title').textContent")) === want.raw);
+      check("ville jamais vue : aucun score", (await evaluate("document.getElementById('cartouche').textContent")).includes(want.noScore) && !/%/.test(await evaluate("document.getElementById('cartouche').textContent")));
+      const marked = await evaluate(`[...document.querySelectorAll('.zone')].filter(n => n.textContent.includes("${want.unseen}")).length`);
+      check("zones sans vérité terrain signalées dans la bande", marked === demo.blocks.filter((b) => b.unseen).length, `${marked}`);
+      check("ville jamais vue : une seule vue à droite", (await evaluate("document.querySelectorAll('#right-modes button').length")) === 1);
+    }
+
     for (const [k, street] of streets.entries()) {
       await evaluate(`document.querySelectorAll('#street-switch button')[${k}].click()`);
-      const spills = await evaluate(SPILLS);
-      check(`${width} px, ${street} : aucune étiquette hors de son cadre`, spills.length === 0, spills.slice(0, 5).join(" ; "));
+      const r = demo.results[street].models;
+      const tiles = await evaluate("[...document.querySelectorAll('.tile-value')].map(n => n.textContent)");
+      const expected = [pct(r.ptv3.mean_iou), pct(r.pn2.mean_iou), pct(r.ptv3.overall_accuracy)];
+      check(`tuiles de ${street}`, JSON.stringify(tiles) === JSON.stringify(expected), `${tiles.join(" | ")} (attendu ${expected.join(" | ")})`);
     }
-    await evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
-    const visible = await evaluate(VISIBLE);
-    check(`${width} × ${height} : la vue tient dans le premier écran`, visible > 0.99, `${Math.round(visible * 100)} %`);
-    const out = await evaluate("(() => { const s = document.getElementById('viewer').getBoundingClientRect(); return [...document.querySelectorAll('.margin *')].filter(n => n.getBoundingClientRect().bottom > s.bottom + 1).map(n => n.className || n.tagName); })()");
-    check(`${width} × ${height} : les marges tiennent dans la planche`, out.length === 0, out.slice(0, 4).join(", "));
-    if (width === 390) await shot("demo-mobile.png");
+    check(`IoU : ${n} classes`, (await evaluate("document.querySelectorAll('.iou-track').length")) === n);
+    check(`matrice ${n} × ${n}`, (await evaluate("document.querySelectorAll('#matrix tbody td').length")) === n * n);
+    check(`tableau des ${n} classes`, (await evaluate("document.querySelectorAll('#class-table tbody tr').length")) === n);
+    check("lecture honnête : 4 points", (await evaluate("document.querySelectorAll('#honest-list li').length")) === 4);
+    const link = await evaluate("document.querySelector('.lang').href");
+    check("lien vers l'autre langue", link === new URL(want.other, url).href, link);
+    if (lang === "en") {
+      const left = [];
+      for (const k of [0, unseen]) {
+        await evaluate(`document.querySelectorAll('.zone')[${k}].click()`);
+        await ready();
+        await evaluate("document.querySelector('.seg-part').dispatchEvent(new PointerEvent('pointerenter'))");
+        left.push(...(await evaluate(FRENCH)));
+      }
+      for (const sel of [".iou-track", "#matrix td"]) {
+        await evaluate(`document.querySelector('${sel}').dispatchEvent(new PointerEvent('pointerenter'))`);
+        left.push(...(await evaluate(FRENCH)));
+      }
+      await evaluate("document.getElementById('tooltip').hidden = true");
+      check("aucun reste de français", left.length === 0, [...new Set(left)].slice(0, 6).join(" ; "));
+    }
+    await shot(`demo-${lang}-desktop.png`);
+
+    for (const [width, height] of [[1440, 900], [1280, 720], [768, 1024], [390, 844]]) {
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+      await sleep(300);
+      const overflow = await evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
+      check(`${width} px : pas de défilement horizontal`, overflow <= 0, `${overflow} px`);
+      for (const [k, street] of streets.entries()) {
+        await evaluate(`document.querySelectorAll('#street-switch button')[${k}].click()`);
+        const spills = await evaluate(SPILLS);
+        check(`${width} px, ${street} : aucune étiquette hors de son cadre`, spills.length === 0, spills.slice(0, 5).join(" ; "));
+      }
+      await evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
+      const visible = await evaluate(VISIBLE);
+      check(`${width} × ${height} : la vue tient dans le premier écran`, visible > 0.99, `${Math.round(visible * 100)} %`);
+      const out = await evaluate("(() => { const s = document.getElementById('viewer').getBoundingClientRect(); return [...document.querySelectorAll('.margin *')].filter(n => n.getBoundingClientRect().bottom > s.bottom + 1).map(n => n.className || n.tagName); })()");
+      check(`${width} × ${height} : les marges tiennent dans la planche`, out.length === 0, out.slice(0, 4).join(", "));
+      if (width === 390) await shot(`demo-${lang}-mobile.png`);
+    }
   }
 
   check("aucune erreur JavaScript ni ressource manquante", errors.length === 0, errors.join(" ; "));

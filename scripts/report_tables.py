@@ -39,6 +39,19 @@ def count(n: int) -> str:
     return f"{n:,}".replace(",", "\u202f")
 
 
+def exact_iou(cloud: dict) -> dict[str, float]:
+    """IoU recalculé depuis la matrice de confusion : celui des rapports est déjà arrondi à 4 décimales,
+    et l'arrondir une seconde fois décale certaines cases de 0,1 point."""
+    conf = cloud.get("confusion")
+    if not conf:
+        return cloud["iou"]
+    out = {}
+    for i, cls in enumerate(cloud["iou"]):
+        union = sum(conf[i]) + sum(row[i] for row in conf) - conf[i][i]
+        out[cls] = conf[i][i] / union if union else 0.0
+    return out
+
+
 def load(reports: Path = REPORTS) -> dict[tuple[str, str], list[dict]]:
     """Résultats de chaque (modèle, rue), un par graine. Refuse deux graines de rues d'entraînement
     différentes : leur moyenne n'aurait pas de sens."""
@@ -50,7 +63,8 @@ def load(reports: Path = REPORTS) -> dict[tuple[str, str], list[dict]]:
             runs = []
             for path in paths:
                 report = json.loads(path.read_text(encoding="utf-8"))
-                runs.append(report["clouds"][street] | {"train": report["train"]})
+                cloud = report["clouds"][street]
+                runs.append(cloud | {"iou": exact_iou(cloud), "train": report["train"]})
                 if runs[-1]["train"] != runs[0]["train"]:
                     raise ValueError(f"{path.name} : rues d'entraînement différentes de {paths[0].name}")
             if runs:
