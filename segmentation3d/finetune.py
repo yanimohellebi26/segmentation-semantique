@@ -22,7 +22,6 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn.functional as F
-from scipy.spatial import cKDTree
 
 from .lovasz import lovasz_softmax
 from .metrics import confusion_matrix, iou_per_class
@@ -38,6 +37,8 @@ class CropDataset(torch.utils.data.Dataset):
     def __init__(self, clouds, length: int, radius: float, max_points: int, feat: str, seed: int, balance: float = 0.5,
                  first: int = 0):
         self.clouds, self.first = clouds, first
+        from scipy.spatial import cKDTree  # requirements-ptv3.txt : inutile aux tests
+
         self.trees = [cKDTree(c.coord[:, :2]) for c in clouds]
         self.by_class = [[np.flatnonzero(c.label == k) for k in range(NUM_CLASSES)] for c in clouds]
         sizes = np.array([len(c) for c in clouds], dtype=np.float64)
