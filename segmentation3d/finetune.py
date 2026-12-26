@@ -81,7 +81,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--radius", type=float, default=20.0, help="rayon de la zone tirée, en mètres")
     ap.add_argument("--pre-grid", type=float, default=0.02, help="sous-échantillonnage initial des nuages, en mètres")
     ap.add_argument("--lr", type=float, default=2e-3)
-    ap.add_argument("--encoder-lr-scale", type=float, default=0.1)
+    ap.add_argument("--encoder-lr-scale", type=float, default=0.1,
+                    help="taux de l'encodeur pré-entraîné ; avec --scratch, taux de ses blocs d'attention seulement")
     ap.add_argument("--weight-decay", type=float, default=0.02)
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--seed", type=int, default=0)
@@ -89,6 +90,19 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--save-every", type=int, default=1000)
     ap.add_argument("--resume", type=Path, default=None)
     return ap.parse_args(argv)
+
+
+def param_groups(model, lr: float, encoder_scale: float, scratch: bool) -> list[dict]:
+    """Taux d'apprentissage par groupe. Pré-entraîné : tout l'encodeur va moins vite que la tête.
+    Sans pré-entraînement : seuls les blocs d'attention vont moins vite, comme dans les recettes
+    PTv3 de Pointcept (``param_dicts=[dict(keyword="block", ...)]``). Au taux plein, les blocs
+    font diverger le réseau dès que le taux atteint son maximum : il finit par tout classer « sol »."""
+    slow, fast = [], list(model.head.parameters())
+    for name, param in model.encoder.named_parameters():
+        (fast if scratch and "block" not in name else slow).append(param)
+    if not slow:
+        raise ValueError("aucun paramètre dans le groupe lent : noms de l'encodeur inattendus")
+    return [{"params": slow, "lr": lr * encoder_scale}, {"params": fast, "lr": lr}]
 
 
 def main(argv=None) -> None:
@@ -113,11 +127,7 @@ def main(argv=None) -> None:
 
     model = build_model(args.backbone, NUM_CLASSES, pretrained=not args.scratch).to(device)
     model.train()
-    enc_scale = 1.0 if args.scratch else args.encoder_lr_scale
-    groups = [
-        {"params": list(model.encoder.parameters()), "lr": args.lr * enc_scale},
-        {"params": list(model.head.parameters()), "lr": args.lr},
-    ]
+    groups = param_groups(model, args.lr, args.encoder_lr_scale, args.scratch)
     optimizer = torch.optim.AdamW(groups, weight_decay=args.weight_decay)
     scheduler = torch.optim.lr_scheduler.OneCycleLR(
         optimizer, max_lr=[g["lr"] for g in groups], total_steps=args.steps, pct_start=0.05,
