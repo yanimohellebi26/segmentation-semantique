@@ -27,6 +27,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from statistics import mean, stdev
 
 import matplotlib
 
@@ -39,6 +40,7 @@ from PIL import Image  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from scripts.report_tables import REPORTS, load  # noqa: E402
 from segmentation3d.npm3d import CLASS_NAMES, NUM_CLASSES, grid_subsample, palette, read_cloud  # noqa: E402
 
 FRAMES = 24  # une vue tous les 15°
@@ -58,6 +60,8 @@ STREETS = {
 UNSEEN = {"ajaccio_2": "Ajaccio", "ajaccio_57": "Ajaccio", "dijon_9": "Dijon"}
 RARE = ("poteau, panneau, feu", "potelet", "poubelle", "barrière", "piéton", "voiture")
 MODEL_LABELS = {"ptv3": "Point Transformer V3", "pn2": "PointNet++ réentraîné"}
+FIGURE_LABELS = {"ptv3": "PTv3 + Utonia", "scratch": "PTv3 sans pré-entraînement", "pn2": "PointNet++"}
+REPORT_NAMES = {"ptv3": "utonia", "scratch": "scratch", "pn2": "pointnet2"}  # noms des fichiers de reports/2026
 
 
 def hex_color(rgb) -> str:
@@ -207,27 +211,50 @@ def thin(coord: np.ndarray, rng: np.random.Generator) -> np.ndarray:
         size *= 1.2
 
 
-def metrics_of(report: dict, cloud: str) -> dict:
-    info = report["clouds"][cloud]
-    return {k: info[k] for k in ("overall_accuracy", "mean_iou", "mean_class_accuracy", "iou", "support", "confusion", "points")}
+def summary(runs: list[dict]) -> dict:
+    """Moyenne et écart-type d'échantillon des graines d'un modèle sur une rue ; ``sd`` est nul avec une seule graine.
+    La matrice de confusion est la moyenne des matrices, arrondie au point près."""
+    def both(get):
+        vals = [get(r) for r in runs]
+        return round(mean(vals), 6), round(stdev(vals), 6) if len(vals) > 1 else None
+
+    out, sd = {"seeds": len(runs)}, {}
+    for key in ("mean_iou", "overall_accuracy", "mean_class_accuracy"):
+        out[key], sd[key] = both(lambda r, key=key: r[key])
+    pairs = {c: both(lambda r, c=c: r["iou"][c]) for c in CLASS_NAMES}
+    out["iou"], sd["iou"] = {c: m for c, (m, _) in pairs.items()}, {c: d for c, (_, d) in pairs.items()}
+    confusion = np.mean([r["confusion"] for r in runs], axis=0).round().astype(int).tolist()
+    return out | {"sd": sd if len(runs) > 1 else None, "support": runs[0]["support"], "confusion": confusion,
+                  "points": runs[0]["points"]}
+
+
+def street_results(reports: Path) -> dict:
+    """Scores affichés par la démo et par la figure du README, lus dans ``reports/2026``."""
+    runs = load(reports)
+    return {street: {"city": spec["city"], "train": runs["utonia", street][0]["train"],
+                     "models": {k: summary(runs[name, street]) for k, name in REPORT_NAMES.items()}}
+            for street, spec in STREETS.items()}
 
 
 def iou_figure(results: dict, out: Path) -> None:
-    """IoU par classe des deux modèles, une rangée par rue de test."""
-    fig, axes = plt.subplots(len(results), 1, figsize=(9, 3.1 * len(results)), dpi=120, sharex=True)
+    """IoU par classe, une rangée par rue de test ; trait noir : écart-type entre graines."""
+    fig, axes = plt.subplots(len(results), 1, figsize=(9, 4 * len(results)), dpi=120, sharex=True)
     for ax, (street, res) in zip(np.atleast_1d(axes), results.items(), strict=True):
         y = np.arange(NUM_CLASSES)
-        for j, (key, color) in enumerate((("ptv3", "#2370cd"), ("pn2", "#b9c4d0"))):
-            vals = [res["models"][key]["iou"][n] or 0 for n in CLASS_NAMES]
-            miou = res["models"][key]["mean_iou"]
-            label = f"{MODEL_LABELS[key]} (mIoU {miou * 100:.1f} %)".replace(".", ",")
-            ax.barh(y + (j - 0.5) * 0.38, vals, height=0.36, color=color, label=label)
+        for j, (key, color) in enumerate((("ptv3", "#2370cd"), ("scratch", "#8db4e6"), ("pn2", "#b9c4d0"))):
+            m = res["models"][key]
+            vals = [m["iou"][n] for n in CLASS_NAMES]
+            sd = [m["sd"]["iou"][n] for n in CLASS_NAMES] if m["sd"] else None
+            spread = f" ± {m['sd']['mean_iou'] * 100:.1f}" if m["sd"] else ""
+            label = f"{FIGURE_LABELS[key]} (mIoU {m['mean_iou'] * 100:.1f}{spread} %)".replace(".", ",")
+            ax.barh(y + (j - 1) * 0.27, vals, height=0.25, color=color, label=label, xerr=sd,
+                    error_kw={"elinewidth": 1, "ecolor": "#191919"})
         ax.set_yticks(y, CLASS_NAMES)
         ax.invert_yaxis()
         ax.set_xlim(0, 1)
         where = street if street == res["city"] else f"{street} ({res['city']})"
         ax.set_title(f"Rue de test : {where}", loc="left", fontsize=11, pad=18)
-        ax.legend(loc="lower right", bbox_to_anchor=(1, 1), ncol=2, fontsize=8, frameon=False)
+        ax.legend(loc="lower right", bbox_to_anchor=(1, 1), ncol=3, fontsize=7.5, frameon=False)
         ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v * 100:.0f} %"))
         ax.spines[["top", "right"]].set_visible(False)
     np.atleast_1d(axes)[-1].set_xlabel("IoU sur la rue entière (points non classés exclus)")
@@ -276,25 +303,35 @@ def render_preview(blocks_dir: Path, name: str, out: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--data", type=Path, required=True, help="dossier contenant training_10_classes/ et test_10_classes/")
-    ap.add_argument("--runs", type=Path, required=True)
+    ap.add_argument("--data", type=Path, help="dossier contenant training_10_classes/ et test_10_classes/")
+    ap.add_argument("--runs", type=Path, help="entraînements de la graine 0, dont les prédictions sont dessinées")
+    ap.add_argument("--reports", type=Path, default=REPORTS, help="rapports d'évaluation de toutes les graines")
+    ap.add_argument("--results-only", action="store_true",
+                    help="ne refait que les scores de demo.json et la figure du README, sans les nuages ni les vues")
     ap.add_argument("--out", type=Path, default=ROOT / "demo/assets")
     ap.add_argument("--docs", type=Path, default=None)
     ap.add_argument("--zones", type=int, default=3, help="zones par rue de test")
     ap.add_argument("--streets", nargs="+", default=list(STREETS), choices=list(STREETS))
     ap.add_argument("--unseen-run", default="utonia_all", help="modèle entraîné sur les 4 rues, pour Ajaccio et Dijon")
     args = ap.parse_args(argv)
+    results = street_results(args.reports)
+    if args.results_only:
+        path = args.out / "demo.json"
+        demo = json.loads(path.read_text(encoding="utf-8")) | {"results": results}
+        path.write_text(json.dumps(demo, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        if args.docs:
+            iou_figure(results, args.docs / "iou_2026.png")
+        return 0
+    if not args.data or not args.runs:
+        ap.error("--data et --runs sont nécessaires, sauf avec --results-only")
     rng = np.random.default_rng(0)
     pal = palette()
     blocks_dir = args.out / "blocks"
     blocks_dir.mkdir(parents=True, exist_ok=True)
-    results, blocks = {}, []
+    blocks = []
 
     for street in args.streets:
         spec = STREETS[street]
-        reports = {k: json.loads((args.runs / spec[k] / f"eval_{street}.json").read_text()) for k in ("ptv3", "pn2")}
-        results[street] = {"city": spec["city"], "train": reports["ptv3"]["train"],
-                           "models": {k: metrics_of(r, street) for k, r in reports.items()}}
         cloud = read_cloud(args.data / "training_10_classes" / f"{street}.ply")
         preds = {k: np.load(args.runs / spec[k] / f"{street}_pred.npy").astype(np.int64) - 1 for k in ("ptv3", "pn2")}
         for z, center in enumerate(pick_windows(cloud.coord, cloud.label, args.zones, rng)):

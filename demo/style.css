@@ -175,6 +175,7 @@ input[type="range"]::-moz-range-thumb { width: 9px; height: 22px; background: va
 .tile-label { font-size: 17px; }
 .tile-value { font-size: 44px; font-weight: 600; line-height: 1.1; }
 .tile:first-child .tile-value { font-size: 84px; line-height: 0.95; }
+.tile-value small { font-size: 0.45em; font-weight: 400; color: var(--ink-2); white-space: nowrap; }
 .tile-note { font-size: 15px; color: var(--ink-2); }
 
 .charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px 64px; margin-top: 56px; }

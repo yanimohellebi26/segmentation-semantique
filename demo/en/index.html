@@ -110,7 +110,7 @@
         <figure>
           <figcaption>
             <h3>Confusion matrix of Point Transformer V3</h3>
-            <p class="chart-sub">One row per actual class, one column per predicted class. Each cell gives the share of the row's points that received that prediction.</p>
+            <p class="chart-sub">One row per actual class, one column per predicted class. Each cell gives the share of the row's points that received that prediction, averaged over the three seeds.</p>
           </figcaption>
           <div class="matrix-scroll" tabindex="0" role="region" aria-label="Confusion matrix, scrollable"><table class="matrix" id="matrix"></table></div>
           <div class="ramp-legend" aria-hidden="true"><span>0%</span><span class="ramp"></span><span>100%</span></div>
@@ -134,7 +134,7 @@
       <dl>
         <div><dt>Data</dt><dd>Paris-Lille-3D, benchmark version: four hand-labelled streets (two stretches of Lille1, Lille2 and Paris) and nine scored classes, ground included. Each model learns on three streets and is scored on the fourth, at full resolution. There are two splits, one tested on Lille2, the other on Paris.</dd></div>
         <div><dt>Model</dt><dd>Point Transformer V3, started from the Utonia weights (ICML 2026), an encoder trained without labels on point clouds of many kinds: street lidar, indoor scenes, aerial surveys, objects. It is then fine-tuned with a small classification head: 8,000 steps, batches of four areas of 100,000 cells of 5&nbsp;cm, cross-entropy plus Lovász loss, on one L40S GPU. Paris-Lille-3D is not in the pretraining data listed in the Utonia paper (table 12).</dd></div>
-        <div><dt>Baseline</dt><dd>The 2025 PointNet++, same architecture, retrained on the same streets with the same loss and the same evaluation, but on smaller areas (10&nbsp;m radius and 8,192 points, against 20&nbsp;m and 100,000 cells). The gap between the two models therefore mixes architecture, pretrained weights and area size; what the Utonia weights add on their own has not been measured yet.</dd></div>
+        <div><dt>Baseline</dt><dd>The 2025 PointNet++, same architecture, retrained on the same streets with the same loss and the same evaluation, but on smaller areas (10&nbsp;m radius and 8,192 points, against 20&nbsp;m and 100,000 cells). The gap between the two models therefore mixes architecture, pretrained weights and area size. The run without the Utonia weights, on the same budget, isolates their share; the rest still mixes architecture and area size.</dd></div>
         <div><dt>Evaluation</dt><dd>Overlapping areas cover the test street; the probabilities of each cell are averaged, then copied to all its points. As in the benchmark, unclassified points are left out.</dd></div>
       </dl>
       <pre class="code" tabindex="0"><code>pip install -r requirements.txt -r requirements-ptv3.txt

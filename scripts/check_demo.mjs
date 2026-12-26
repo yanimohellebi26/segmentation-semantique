@@ -195,6 +195,8 @@ try {
     // Les valeurs attendues sont relues dans demo.json : le script vaut pour toute régénération de la démo.
     const demo = JSON.parse(await (await fetch(new URL("assets/demo.json", url))).text());
     const pct = (x) => new Intl.NumberFormat(want.locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x);
+    const nf1 = new Intl.NumberFormat(want.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const withSd = (m, key) => `${pct(m[key])} ± ${nf1.format(m.sd[key] * 100)}`;
     const streets = Object.keys(demo.results);
     const n = demo.classes.length;
 
@@ -229,7 +231,7 @@ try {
     await ready();
     check("vue PointNet++ dessinée", (await evaluate(PIXELS("canvas-right"))).ink > 0.01);
 
-    check("cartouche : mIoU de PointNet++", (await evaluate("document.querySelector('.cartouche .main dd').textContent")) === pct(demo.results[b0.street].models.pn2.mean_iou));
+    check("cartouche : mIoU de PointNet++", (await evaluate("document.querySelector('.cartouche .main dd').textContent")) === withSd(demo.results[b0.street].models.pn2, "mean_iou"));
 
     await evaluate(`const a = document.getElementById('angle'); a.value = '${demo.frames / 2}'; a.dispatchEvent(new Event('input'))`);
     check("curseur d'angle → 180°", (await evaluate("document.getElementById('angle-value').textContent")) === "180°");
@@ -249,13 +251,13 @@ try {
       await evaluate(`document.querySelectorAll('#street-switch button')[${k}].click()`);
       const r = demo.results[street].models;
       const tiles = await evaluate("[...document.querySelectorAll('.tile-value')].map(n => n.textContent)");
-      const expected = [pct(r.ptv3.mean_iou), pct(r.pn2.mean_iou), pct(r.ptv3.overall_accuracy)];
+      const expected = [withSd(r.ptv3, "mean_iou"), withSd(r.pn2, "mean_iou"), withSd(r.ptv3, "overall_accuracy")];
       check(`tuiles de ${street}`, JSON.stringify(tiles) === JSON.stringify(expected), `${tiles.join(" | ")} (attendu ${expected.join(" | ")})`);
     }
     check(`IoU : ${n} classes`, (await evaluate("document.querySelectorAll('.iou-track').length")) === n);
     check(`matrice ${n} × ${n}`, (await evaluate("document.querySelectorAll('#matrix tbody td').length")) === n * n);
     check(`tableau des ${n} classes`, (await evaluate("document.querySelectorAll('#class-table tbody tr').length")) === n);
-    check("lecture honnête : 4 points", (await evaluate("document.querySelectorAll('#honest-list li').length")) === 4);
+    check("lecture honnête : 5 points", (await evaluate("document.querySelectorAll('#honest-list li').length")) === 5);
     const link = await evaluate("document.querySelector('.lang').href");
     check("lien vers l'autre langue", link === new URL(want.other, url).href, link);
     if (lang === "en") {

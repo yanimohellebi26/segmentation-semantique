@@ -7,6 +7,10 @@ const ASSETS = new URL("assets/", document.currentScript.src).href;
 const NF = new Intl.NumberFormat(T.locale);
 const pct = (x, digits = 1) =>
   new Intl.NumberFormat(T.locale, { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(x);
+const NF1 = new Intl.NumberFormat(T.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+// « 89,3 % ± 1,5 » : moyenne des graines et écart-type ; une seule graine n'a pas d'écart-type.
+const withSd = (m, sd) => (sd == null ? pct(m) : `${pct(m)} ± ${NF1.format(sd * 100)}`);
+const pctSd = (model, key) => withSd(model[key], model.sd?.[key]);
 const compact = (n) =>
   n >= 1e6 ? `${new Intl.NumberFormat(T.locale, { maximumFractionDigits: 1 }).format(n / 1e6)}${T.million}` : n >= 1e3 ? `${Math.round(n / 1e3)}${T.thousand}` : NF.format(n);
 // Encre du plan : les couleurs vives sont réservées aux classes.
@@ -337,7 +341,7 @@ function createViewer(demo) {
           [T.trainedOn, T.fourStreets],
         ]
       : [
-          [T.streetMiou(b.street), pct(demo.results[b.street].models[key].mean_iou), "main"],
+          [T.streetMiou(b.street), pctSd(demo.results[b.street].models[key], "mean_iou"), "main"],
           [T.zoneAccuracy, pct(b.models[key].accuracy)],
           [T.zonePoints, NF.format(b.points)],
           [T.model, T.modes[key]],
@@ -436,22 +440,19 @@ function renderResults(demo) {
     const support = classes.map((c) => p.support[c.name]);
     const total = support.reduce((a, b) => a + b, 0);
     const order = classes.map((c) => c.index).sort((a, b) => support[b] - support[a]);
-    // Recalculé depuis la matrice de confusion : l'IoU des rapports est déjà arrondi à 4 décimales.
-    const iou = (m, i) => {
-      const union = m.confusion[i].reduce((a, n, j) => a + n + m.confusion[j][i], 0) - m.confusion[i][i];
-      return union ? m.confusion[i][i] / union : 0;
-    };
+    const iou = (m, i) => m.iou[classes[i].name]; // moyenne des graines
+    const iouSd = (m, i) => withSd(iou(m, i), m.sd?.iou[classes[i].name]);
     const name = className;
 
     $("#results-lead").textContent =
       T.lead(r.city, NF.format(p.points), r.train.join(", "));
 
     const ground = support[classes.findIndex((c) => c.name === "sol")] / total;
-    const values = [p.mean_iou, q.mean_iou, p.overall_accuracy];
-    const tiles = T.tiles(pct(ground, 0)).map(([label, note], i) => [label, pct(values[i]), note]);
+    const values = [[p, "mean_iou"], [q, "mean_iou"], [p, "overall_accuracy"]];
+    const tiles = T.tiles(pct(ground, 0), p.seeds).map(([label, note], i) => [label, values[i], note]);
     $("#tiles").replaceChildren(
       ...tiles.map(([label, value, note]) =>
-        el("div", { class: "tile" }, [el("div", { class: "tile-label", text: label }), el("div", { class: "tile-value", text: value }), el("div", { class: "tile-note", text: note })]),
+        el("div", { class: "tile" }, [el("div", { class: "tile-label", text: label }), el("div", { class: "tile-value" }, [pct(value[0][value[1]]), el("small", { text: ` ± ${NF1.format(value[0].sd[value[1]] * 100)}` })]), el("div", { class: "tile-note", text: note })]),
       ),
     );
 
@@ -465,7 +466,7 @@ function renderResults(demo) {
         track.append(el("div", { class: "iou-bar", style: { width: `${v * 100}%`, background: SERIES[k] } }));
         values.append(el("span", { text: pct(v) }));
       }
-      bindTip(track, () => T.iouTip(escapeHtml(name(i)), pct(vals.ptv3), pct(vals.pn2), NF.format(support[i])));
+      bindTip(track, () => T.iouTip(escapeHtml(name(i)), iouSd(p, i), iouSd(q, i), NF.format(support[i])));
       chart.append(el("div", { class: "iou-row" }, [el("div", { class: "iou-name" }, [name(i), " ", el("small", { text: `(${compact(support[i])})` })]), track, values]));
     }
     chart.append(el("div", { class: "iou-axis", "aria-hidden": "true" }, [el("div", { class: "iou-ticks" }, [0, 0.5, 1].map((v) => el("span", { text: pct(v, 0) })))]));
@@ -495,7 +496,7 @@ function renderResults(demo) {
 
     $("#class-table").replaceChildren(
       el("thead", {}, el("tr", {}, T.tableHead.map((t) => el("th", { scope: "col", text: t })))),
-      el("tbody", {}, order.map((i) => el("tr", {}, [el("td", { text: name(i) }), el("td", { text: NF.format(support[i]) }), el("td", { text: pct(iou(p, i)) }), el("td", { text: pct(iou(q, i)) })]))),
+      el("tbody", {}, order.map((i) => el("tr", {}, [el("td", { text: name(i) }), el("td", { text: NF.format(support[i]) }), el("td", { text: iouSd(p, i) }), el("td", { text: iouSd(r.models.scratch, i) }), el("td", { text: iouSd(q, i) })]))),
     );
 
     // Lecture : chiffres tirés du rapport de la rue affichée.
@@ -511,7 +512,7 @@ function renderResults(demo) {
         return T.weak(T.quote(escapeHtml(name(i))), pct(iou(p, i)), pct(share, 0), T.quote(escapeHtml(other)));
       })
       .join(T.and);
-    const items = T.limits(weakText, pct(ground, 0));
+    const items = T.limits(weakText, pct(ground, 0), pctSd(p, "mean_iou"), pct(r.models.scratch.mean_iou));
     $("#honest-list").replaceChildren(
       ...items.map((html) => {
         const li = el("li");

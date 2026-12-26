@@ -1,0 +1,161 @@
+{
+ "checkpoint": "runs/utonia_test-Paris_seed1/last.pth",
+ "step": 8000,
+ "train": [
+  "Lille1_1",
+  "Lille1_2",
+  "Lille2"
+ ],
+ "seed": 1,
+ "backbone": "utonia",
+ "pretrained": true,
+ "feat": "geom",
+ "max_points": 100000,
+ "rotations": 1,
+ "classes": [
+  "sol",
+  "bâtiment",
+  "poteau, panneau, feu",
+  "potelet",
+  "poubelle",
+  "barrière",
+  "piéton",
+  "voiture",
+  "végétation"
+ ],
+ "clouds": {
+  "Paris": {
+   "voxels": 15089358,
+   "crops": 732,
+   "points": 38332543,
+   "seconds": 83.9,
+   "overall_accuracy": 0.9850310410947261,
+   "mean_iou": 0.8751840991593576,
+   "mean_class_accuracy": 0.8948949853944121,
+   "classes_present": 9,
+   "iou": {
+    "sol": 0.9925,
+    "bâtiment": 0.9767,
+    "poteau, panneau, feu": 0.9374,
+    "potelet": 0.7886,
+    "poubelle": 0.4544,
+    "barrière": 0.8404,
+    "piéton": 0.9417,
+    "voiture": 0.997,
+    "végétation": 0.9479
+   },
+   "support": {
+    "sol": 18106481,
+    "bâtiment": 8948787,
+    "poteau, panneau, feu": 193167,
+    "potelet": 24327,
+    "poubelle": 28113,
+    "barrière": 2389916,
+    "piéton": 137281,
+    "voiture": 1298547,
+    "végétation": 6213720
+   },
+   "confusion": [
+    [
+     18067187,
+     8777,
+     211,
+     336,
+     95,
+     8272,
+     256,
+     846,
+     20501
+    ],
+    [
+     6509,
+     8891170,
+     0,
+     0,
+     0,
+     168,
+     0,
+     0,
+     50940
+    ],
+    [
+     388,
+     1036,
+     190459,
+     1,
+     0,
+     189,
+     363,
+     14,
+     717
+    ],
+    [
+     566,
+     596,
+     1365,
+     19467,
+     1847,
+     88,
+     49,
+     0,
+     349
+    ],
+    [
+     1633,
+     87,
+     42,
+     0,
+     13723,
+     6268,
+     0,
+     1425,
+     4935
+    ],
+    [
+     64537,
+     107297,
+     0,
+     0,
+     1,
+     2034580,
+     599,
+     56,
+     182846
+    ],
+    [
+     1901,
+     3824,
+     278,
+     0,
+     147,
+     141,
+     130467,
+     256,
+     267
+    ],
+    [
+     1344,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1297203,
+     0
+    ],
+    [
+     20176,
+     32453,
+     8118,
+     20,
+     0,
+     15816,
+     0,
+     0,
+     6137137
+    ]
+   ]
+  }
+ }
+}

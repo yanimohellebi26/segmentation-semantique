@@ -56,8 +56,8 @@ const STRINGS = {
     lead: (city, points, train) =>
       `Rue de test à ${city}, ${points} points, absente de l'entraînement : les deux modèles ont appris sur ${train}. ` +
       "Chaque point reçoit une prédiction ; les points « non classés » sont exclus, comme dans le benchmark.",
-    tiles: (ground) => [
-      ["mIoU, Point Transformer V3", "moyenne de l'IoU des neuf classes, l'indicateur à retenir"],
+    tiles: (ground, seeds) => [
+      ["mIoU, Point Transformer V3", `moyenne de l'IoU des neuf classes, puis de ${seeds} entraînements ; ± écart-type`],
       ["mIoU, PointNet++ réentraîné", "même rue, mêmes données, même évaluation"],
       ["Précision globale, PTv3", `le sol fait à lui seul ${ground} des points`],
     ],
@@ -66,12 +66,13 @@ const STRINGS = {
     matrixAria: "Matrice de confusion de Point Transformer V3, normalisée par ligne",
     corner: "réel \\ prédit",
     cellTip: (truth, pred, n, p) => `Réel <strong>${truth}</strong> → prédit <strong>${pred}</strong><br>${n} points, soit ${p} des points ${truth}`,
-    tableHead: ["Classe", "Points réels", "IoU PTv3", "IoU PointNet++"],
+    tableHead: ["Classe", "Points réels", "IoU PTv3", "IoU PTv3 sans pré-entraînement", "IoU PointNet++"],
 
     weak: (name, iou, p, other) => `${name} (IoU ${iou}, ${p} de ses points pris pour ${other})`,
     and: " et ",
-    limits: (weak, ground) => [
-      "<strong>La rue de test n'a jamais été vue.</strong> Les hyperparamètres ont été fixés avant toute évaluation et c'est le modèle de la dernière étape qui est noté : aucune rue de test n'a servi à les régler. Un seul entraînement par modèle et par rue : l'écart entre graines n'est pas mesuré.",
+    limits: (weak, ground, ptv3, scratch) => [
+      "<strong>La rue de test n'a jamais été vue.</strong> Les hyperparamètres ont été fixés avant toute évaluation et c'est le modèle de la dernière étape qui est noté : aucune rue de test n'a servi à les régler. Chaque score est la moyenne de trois entraînements (graines 0, 1 et 2). Les zones affichées plus haut viennent de la graine 0.",
+      `<strong>Ce qu'apportent les poids pré-entraînés.</strong> Sans eux, le même réseau atteint ${scratch} de mIoU sur cette rue, contre ${ptv3} avec. Cet essai n'a qu'une graine : sur Lille2, l'écart est du même ordre que la variation entre graines. Son taux d'apprentissage a été corrigé après une première tentative qui classait tout en « sol ».`,
       `<strong>Les classes les plus difficiles ici sont</strong> ${weak}.`,
       `<strong>La précision globale flatte les modèles.</strong> Le sol fait ${ground} des points : le reconnaître suffit à afficher une précision élevée. Le mIoU, qui pèse autant un potelet qu'une façade, est l'indicateur à retenir.`,
       "<strong>Ces chiffres ne se comparent pas au classement officiel du benchmark</strong>, calculé sur trois autres rues (Ajaccio et Dijon) dont les étiquettes ne sont pas publiques.",
@@ -132,8 +133,8 @@ const STRINGS = {
     lead: (city, points, train) =>
       `Test street in ${city}, ${points} points, not in the training data: both models learned on ${train}. ` +
       "Every point gets a prediction; unclassified points are left out, as in the benchmark.",
-    tiles: (ground) => [
-      ["mIoU, Point Transformer V3", "mean IoU over the nine classes, the figure to read first"],
+    tiles: (ground, seeds) => [
+      ["mIoU, Point Transformer V3", `mean IoU over the nine classes, then over ${seeds} training runs; ± standard deviation`],
       ["mIoU, retrained PointNet++", "same street, same data, same evaluation"],
       ["Overall accuracy, PTv3", `ground alone makes up ${ground} of the points`],
     ],
@@ -142,12 +143,13 @@ const STRINGS = {
     matrixAria: "Confusion matrix of Point Transformer V3, normalised by row",
     corner: "actual \\ predicted",
     cellTip: (truth, pred, n, p) => `Actual <strong>${truth}</strong> → predicted <strong>${pred}</strong><br>${n} points, or ${p} of ${truth} points`,
-    tableHead: ["Class", "Actual points", "IoU PTv3", "IoU PointNet++"],
+    tableHead: ["Class", "Actual points", "IoU PTv3", "IoU PTv3, no pretraining", "IoU PointNet++"],
 
     weak: (name, iou, p, other) => `${name} (IoU ${iou}, with ${p} of its points taken for ${other})`,
     and: " and ",
-    limits: (weak, ground) => [
-      "<strong>The models never saw the test street.</strong> Hyperparameters were fixed before any evaluation and the model from the last step is the one scored, so no test street was used for tuning. There is one training run per model and per street: the spread between seeds has not been measured.",
+    limits: (weak, ground, ptv3, scratch) => [
+      "<strong>The models never saw the test street.</strong> Hyperparameters were fixed before any evaluation and the model from the last step is the one scored, so no test street was used for tuning. Each score is the mean of three training runs (seeds 0, 1 and 2). The areas shown above come from seed 0.",
+      `<strong>What the pretrained weights bring.</strong> Without them, the same network reaches ${scratch} mIoU on this street, against ${ptv3} with them. That run has a single seed: on Lille2, the gap is about as large as the spread between seeds. Its learning rate was corrected after a first attempt that labelled everything as ground.`,
       `<strong>The hardest classes here are</strong> ${weak}.`,
       `<strong>Overall accuracy flatters the models.</strong> Ground makes up ${ground} of the points, so recognising it is enough for a high accuracy. Read the mIoU first: it gives a bollard as much weight as a façade.`,
       "<strong>These figures cannot be compared with the official benchmark ranking</strong>, which uses three other streets (Ajaccio and Dijon) whose labels are not public.",

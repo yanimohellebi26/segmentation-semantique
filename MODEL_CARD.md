@@ -6,7 +6,7 @@
 | Classes | ground, building, pole/sign/traffic light, bollard, bin, barrier, pedestrian, car, vegetation |
 | Architecture | Point Transformer V3 encoder with a classification head |
 | Starting weights | Utonia (Pointcept), pretrained, CC BY-NC 4.0 |
-| Training | AdamW, OneCycle, cross-entropy plus Lovász loss, 8,000 steps, batches of 4 areas, seed 0 |
+| Training | AdamW, OneCycle, cross-entropy plus Lovász loss, 8,000 steps, batches of 4 areas, seeds 0, 1 and 2 |
 | Hardware | One L40S, about 70 minutes and 24 GB of memory per split |
 | Weights | Not published (see Licence) |
 
@@ -18,18 +18,21 @@
 
 | Test street | Model | mIoU | Overall accuracy | Seeds |
 |---|---|---:|---:|---:|
-| Lille2 | Point Transformer V3 + Utonia | 91.0% | 99.1% | 1 |
-| Lille2 | PointNet++, retrained | 72.5% | 97.6% | 1 |
-| Paris | Point Transformer V3 + Utonia | 91.2% | 99.0% | 1 |
-| Paris | PointNet++, retrained | 58.1% | 94.9% | 1 |
+| Lille2 | Point Transformer V3 + Utonia | 89.3 ± 1.5% | 98.9 ± 0.1% | 3 |
+| Lille2 | Point Transformer V3, no pretraining | 87.2% | 98.5% | 1 |
+| Lille2 | PointNet++, retrained | 72.4 ± 0.5% | 97.7 ± 0.1% | 3 |
+| Paris | Point Transformer V3 + Utonia | 89.1 ± 1.9% | 98.8 ± 0.2% | 3 |
+| Paris | Point Transformer V3, no pretraining | 78.9% | 97.0% | 1 |
+| Paris | PointNet++, retrained | 58.4 ± 0.3% | 94.9 ± 0.1% | 3 |
 
-Read the mIoU first: ground and buildings make up 90.6% of the scored points in Lille2 and 72.5% in Paris, which flatters overall accuracy. Raw figures are in [`reports/2026/`](reports/2026), and scores per class in the [README](README.md) and the [demo](https://segmentation-semantique.vercel.app/en/).
+Three seeds: mean ± sample standard deviation. Read the mIoU first: ground and buildings make up 90.6% of the scored points in Lille2 and 72.5% in Paris, which flatters overall accuracy. Raw figures are in [`reports/2026/`](reports/2026), and scores per class in the [README](README.md) and the [demo](https://segmentation-semantique.vercel.app/en/).
 
 ## Limits
 
-- One training run per split. The spread between seeds has not been measured.
-- The gap with PointNet++ mixes three things: the architecture, the pretrained weights and the size of the areas. The share of each is unknown.
-- The weakest class is the bin on Paris (54.9% IoU), often taken for a barrier or a car. On Lille2, barriers reach 76.6% and vegetation 83.4%.
+- The run without pretraining has one seed per street. On the same budget, the Utonia weights add 10.2 points of mIoU on Paris and 2.1 on Lille2; the second gap is about as large as the spread between seeds.
+- That run was trained twice. At the full learning rate, the first attempt ended up labelling every point as ground; its attention blocks now learn ten times slower, as in Pointcept's recipes.
+- The rest of the gap with PointNet++ mixes the architecture and the size of the areas.
+- The weakest class is the bin on Paris (49.3 ± 4.9% IoU), often taken for a barrier or a car. On Lille2, barriers reach 68.4 ± 9.6% and vegetation 80.6 ± 2.7%.
 - Tested on French streets from one benchmark only. Other cities, sensors or weather have not been scored.
 - These scores cannot be compared with the official ranking, which uses streets of Ajaccio and Dijon whose labels are not public.
 

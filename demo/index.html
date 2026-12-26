@@ -110,7 +110,7 @@
         <figure>
           <figcaption>
             <h3>Matrice de confusion de Point Transformer V3</h3>
-            <p class="chart-sub">Une ligne par classe réelle, une colonne par classe prédite. Chaque case donne la part des points de la ligne qui a reçu cette prédiction.</p>
+            <p class="chart-sub">Une ligne par classe réelle, une colonne par classe prédite. Chaque case donne la part des points de la ligne qui a reçu cette prédiction, en moyenne sur les trois graines.</p>
           </figcaption>
           <div class="matrix-scroll" tabindex="0" role="region" aria-label="Matrice de confusion, à faire défiler"><table class="matrix" id="matrix"></table></div>
           <div class="ramp-legend" aria-hidden="true"><span>0 %</span><span class="ramp"></span><span>100 %</span></div>
@@ -134,7 +134,7 @@
       <dl>
         <div><dt>Données</dt><dd>Paris-Lille-3D, version du benchmark : quatre rues annotées à la main (deux portions de Lille1, Lille2 et Paris), neuf classes notées, sol compris. Chaque modèle apprend sur trois rues et il est noté sur la quatrième, à pleine résolution. Il y a deux découpages, l'un testé sur Lille2, l'autre sur Paris.</dd></div>
         <div><dt>Modèle</dt><dd>Point Transformer V3, initialisé avec les poids Utonia (ICML 2026), un encodeur appris sans étiquettes sur des nuages de toutes origines : LiDAR de rue, scènes d'intérieur, relevés aériens, objets. Il est ensuite affiné avec une petite tête de classification : 8&nbsp;000 étapes, lots de quatre zones de 100&nbsp;000 cellules de 5&nbsp;cm, entropie croisée plus perte de Lovász, sur un GPU L40S. Paris-Lille-3D ne figure pas dans les données de pré-entraînement listées par l'article d'Utonia (tableau 12).</dd></div>
-        <div><dt>Référence</dt><dd>Le PointNet++ de 2025, même architecture, réentraîné sur les mêmes rues avec la même perte et la même évaluation, mais sur des zones plus petites (rayon de 10&nbsp;m et 8&nbsp;192 points, contre 20&nbsp;m et 100&nbsp;000 cellules). L'écart entre les deux modèles mêle donc architecture, poids pré-entraînés et taille des zones ; l'apport propre des poids Utonia n'est pas encore mesuré.</dd></div>
+        <div><dt>Référence</dt><dd>Le PointNet++ de 2025, même architecture, réentraîné sur les mêmes rues avec la même perte et la même évaluation, mais sur des zones plus petites (rayon de 10&nbsp;m et 8&nbsp;192 points, contre 20&nbsp;m et 100&nbsp;000 cellules). L'écart entre les deux modèles mêle donc architecture, poids pré-entraînés et taille des zones. L'essai sans les poids Utonia, à budget égal, isole leur part ; le reste mêle encore architecture et taille des zones.</dd></div>
         <div><dt>Évaluation</dt><dd>La rue de test est couverte de zones qui se chevauchent ; les probabilités de chaque cellule sont moyennées puis recopiées sur tous ses points. Comme dans le benchmark, les points « non classés » sont exclus.</dd></div>
       </dl>
       <pre class="code" tabindex="0"><code>pip install -r requirements.txt -r requirements-ptv3.txt

@@ -56,3 +56,12 @@ def test_refuse_des_decoupages_differents(tmp_path):
     write(tmp_path, "utonia_test-Paris_seed1", "Paris", 0.9, train=("Paris",))
     with pytest.raises(ValueError):
         load(tmp_path)
+
+
+def test_scores_de_la_demo_a_jour():
+    """demo.json suit les rapports : ``python scripts/build_demo.py --results-only`` après un nouvel entraînement."""
+    pytest.importorskip("matplotlib")
+    from scripts.build_demo import REPORTS, street_results
+
+    demo = json.loads((Path(__file__).resolve().parents[1] / "demo/assets/demo.json").read_text(encoding="utf-8"))
+    assert demo["results"] == street_results(REPORTS)
